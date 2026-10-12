@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+out/*.sqlite3
+out/*.sqlite3-shm
+out/*.sqlite3-wal

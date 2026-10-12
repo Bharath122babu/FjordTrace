@@ -6,7 +6,7 @@
 
 1. Input must pass a Norwegian Mod-11 organisation-number checksum.
 2. Official legal-register response must itself identify the exact requested organisation number; otherwise withhold all claims.
-3. The official registry's `hjemmeside` field can support a website pointer. Page-extracted jobs and news require the same organisation number explicitly stated in the downloaded page content.
+3. The official registry's `hjemmeside` field can support a website pointer. Page-extracted jobs and news require the same organisation number explicitly stated in the downloaded page content **and** in each individual posting's `hiringOrganization.identifier` or article's `publisher.identifier`.
 4. Financial API records must individually match the same organisation number and have a valid `YYYY-MM-DD` reporting period; otherwise withhold all numeric results.
 5. Claim records must include a source URL, snapshot content hash, UTC retrieval timestamp and source selector; reporting-period data must include a period.
 6. Missing/blocked/ambiguous/failed are distinct states. Never manufacture zero or omit a requested input row.

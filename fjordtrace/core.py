@@ -480,11 +480,18 @@ class Agent:
             return
         cleaned = re.sub(r"\D", "", html.unescape(page))
         # Exact number must appear in site content, allowing separators, not merely in URL.
-        if not re.search(r"(?<!\d)" + r"\D{0,3}".join(org) + r"(?!\d)", html.unescape(page)):
+        if not re.search(r"(?<!\d)" + r"[ \.\-]{0,3}".join(org) + r"(?!\d)", html.unescape(page)):
             out["errors"].append({"source": "website", "state": "ambiguous", "message": "Homepage does not independently state matching organisation number; website claims withheld"})
             return
         parsed = SiteParser()
         parsed.feed(page)
+        def exact_organization(obj):
+            if not isinstance(obj, dict):
+                return False
+            ident = obj.get("identifier") or obj.get("taxID")
+            if isinstance(ident, dict):
+                ident = ident.get("value")
+            return str(ident or "") == org
         for obj in parsed.jsonld():
             kind = obj.get("@type", "")
             if isinstance(kind, list):
@@ -492,14 +499,14 @@ class Agent:
             if "JobPosting" in kind:
                 title = obj.get("title")
                 date = obj.get("datePosted")
-                if isinstance(title, str) and isinstance(date, str) and re.match(r"\d{4}-\d\d-\d\d", date):
+                if exact_organization(obj.get("hiringOrganization")) and isinstance(title, str) and isinstance(date, str) and re.match(r"\d{4}-\d\d-\d\d", date):
                     job = {"title": title[:200], "posted": date, "url": obj.get("url") or homepage}
                     out["jobs"].append(job)
                     claim("jobs", f"job:{date}:{title[:120]}", job, ev, "jsonld:JobPosting.datePosted", date[:10])
             if "NewsArticle" in kind or "BlogPosting" in kind:
                 title = obj.get("headline") or obj.get("name")
                 date = obj.get("datePublished")
-                if isinstance(title, str) and isinstance(date, str) and re.match(r"\d{4}-\d\d-\d\d", date):
+                if exact_organization(obj.get("publisher")) and isinstance(title, str) and isinstance(date, str) and re.match(r"\d{4}-\d\d-\d\d", date):
                     story = {"title": title[:200], "published": date, "url": obj.get("url") or homepage}
                     out["public_activity"].append(story)
                     claim("public_activity", f"story:{date}:{title[:120]}", story, ev, "jsonld:NewsArticle.datePublished", date[:10])

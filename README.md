@@ -28,7 +28,7 @@ python -m unittest discover -s tests -v
 
 `--financials` calls the **old preview** `/regnskapsregisteret/regnskap?orgNummer=...` API to extract **only numeric fields** whose source contains the **same organisation number and a full period-end date**. This API could disappear; missing or mismatched data is not published.
 
-`--crawl-web` checks the registered `hjemmeside` domain for a permitted homepage and requires an exact organisation-number match **inside page content** before publishing company-owned JSON-LD jobs/news. It does not scrape LinkedIn, Meta, Glassdoor, Google or other platforms. No blind search/automatic brand linking. The default disables external website crawling to minimize wrong-company attribution.
+`--crawl-web` checks the registered `hjemmeside` domain for a permitted homepage and requires an exact organisation-number match **inside page content and inside the specific JSON-LD item publisher/hiring-organisation identifier** before publishing company-owned jobs/news. It does not scrape LinkedIn, Meta, Glassdoor, Google or other platforms. No blind search/automatic brand linking. The default disables external website crawling to minimize wrong-company attribution.
 
 `--no-roles` skips per-company public roles lookup. Defaults: entity lookup + roles per organisation number. Extra optional sources may exceed 2,000 requests across 1,000 companies. The request ceiling is global and never exceeded voluntarily, but the resulting coverage will suffer when it is reached. Lower the enabled adapters or supply approved local official registry snapshots in future revisions.
 

@@ -11,14 +11,25 @@
     "failed": 0
   },
   "outbound_requests": 0,
-  "elapsed_seconds": 0.141,
+  "elapsed_seconds": 0.18,
   "external_api_cost_usd": 0.0,
   "mode": "offline-fixture",
   "note": "No competition accuracy/recall score inferred",
-  "p50_company_ms": 9.52,
-  "p95_company_ms": 20.83,
-  "published_claims": 1500,
+  "registry_prefetched": 0,
+  "registry_batch_error": null,
+  "registry_snapshot": null,
+  "wikidata_website_candidates": 0,
+  "optional_sources_skipped_budget": 0,
+  "family_request_counts": {},
+  "family_request_caps": {
+    "roles": 585,
+    "finance": 439,
+    "site": 877
+  },
+  "p50_company_ms": 8.7,
+  "p95_company_ms": 26.02,
+  "published_claims": 1600,
   "profiles_with_verified_identity": 100,
-  "refresh_change_count": 1500,
+  "refresh_change_count": 1600,
   "error_count": 0
 }

@@ -1,14 +1,12 @@
-# FjordTrace operational policy
+# FjordTrace publication policy v0.3
 
-- Never treat name similarity, query rank, or a social profile as proof of exact company identity.
-- Official BRREG response is the legal anchor; verify exact nine-digit Mod-11 organisation number in each record.
-- A registered URL is a registry-declared **candidate** until first-party content corroborates the same organisation number.
-- Wikidata organisation-number property P2333 and website P856 produce discovery candidates only; no Wikidata statement is material first-party evidence for company-owned jobs.
-- Parent-company, franchise, subsidiary and multi-entity domain relationships cannot be collapsed.
-- Every published material claim must reference a source snapshot, retrieval date and reporting period where applicable. Provenance is immutable; derivations cannot add new facts.
-- Annual figures require an official dated exact-entity accounting record and matching documented numeric field paths. When filings conflict, abstain.
-- For jobs, use only explicit same-legal-entity employer identity; a careers page alone does not establish a vacancy.
-- Use only permitted, robots-consistent first-party pages. Do not scrape access-restricted social/jobs platforms or infer licences from open-source scrapers.
-- Keep errors explicit; never erase old supported claims because a refresh failed. Do not manufacture zeros for unknowns.
-- Lock the request budget and preserve core lookup capacity before optional discovery.
-- Do not represent mock tests as real-company research, a Builderr qualification, or a predicted score.
+1. The caller-supplied Norwegian nine-digit organisation number is the only stable entity key; checksum and exact official response must pass before publishing legal facts.
+2. Official bulk-cache records require actual BRREG content, exact number, source URL and an explicit retrieval timestamp. The 411,160 eligible company numbers list alone cannot support legal claims.
+3. External site discovery from a registry URL or a Wikidata P2333/P856 mapping is candidate generation. External facts require independently visible unique exact organisation number on a company-owned page, never just matching names. More than one distinct valid Norwegian organisation number on the proof page → ambiguous.
+4. Re-fetch the permitted underlying source. Record snapshot hash, requested/final URL, retrieval timestamp, selector, exact entity match and reporting period where relevant. No search snippet, model answer, or candidate link is standalone evidence.
+5. Financial amounts must come from an official exact-company dated filing, be finite numeric values and retain the reported currency/unit. Missing amounts remain missing. PDF link availability is not an amount.
+6. Use source-specific, typed extractors. Website statements are self-described, not independent reviews. Social links are website-declared only. Jobs/publications require dated, same-origin, company-attributed source records. No scraping prohibited platforms.
+7. Respect HTTPS, pinned public DNS, TLS hostname verification, robots, same-origin redirects, size/time/request caps, and independent website terms/licences.
+8. Publish all input entities, including missing/failed ones. Never substitute another company to improve recall.
+9. Preserve immutable evidence and prior facts through source outages. Close/retire only when a field family was completely observed and the missing field genuinely absent; do not infer closure from a 404 for one optional link or a missing partial subunit page.
+10. Promotion rule: the challenger must demonstrate more verified recall on held-out hand-reviewed companies with zero new material wrong-company facts, preserved evidence integrity, and operational cost below the evaluator caps. Avoid hidden-data or live self-modifying production changes.

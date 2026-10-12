@@ -21,11 +21,15 @@ def main(argv=None):
     parser.add_argument("--no-roles", action="store_true")
     parser.add_argument("--subunits", action="store_true", help="Fetch exact-parent registered workplaces (one optional request/company)")
     parser.add_argument("--no-batch-registry", action="store_true", help="Disable efficient official multi-company registry requests")
+    parser.add_argument("--registry-snapshot", type=Path, help="Optional evidence-dated official BRREG bulk JSONL(.gz); requires _cache_retrieved_at and _cache_source_url")
     parser.add_argument("--wikidata", action="store_true", help="Wikidata exact-org website candidates (not claim evidence; requires --crawl-web)")
     parser.add_argument("--financials", action="store_true", help="Try legacy financial key-figures endpoint; validates identity and year")
-    parser.add_argument("--crawl-web", action="store_true", help="Try registry-listed homepages only; requires robots and page identity proof")
+    parser.add_argument("--crawl-web", action="store_true", help="Verified first-party research via homepage, contact, careers and news")
+    parser.add_argument("--site-pages", type=int, default=4, help="Maximum topical pages per verified website (0..6)")
+    parser.add_argument("--filing-years", action="store_true", help="Discover official annual-account PDF availability years; do not invent figures")
+    parser.add_argument("--no-fair-share", action="store_true", help="Disable balanced optional request allocation")
     args = parser.parse_args(argv)
-    if args.max_requests < 0 or args.time_budget <= 3 or args.workers < 1:
+    if args.max_requests < 0 or args.time_budget <= 3 or args.workers < 1 or not 0 <= args.site_pages <= 6:
         parser.error("Invalid resource budget")
     try:
         batch = read_batch(args.input)
@@ -40,7 +44,9 @@ def main(argv=None):
     report = run_batch(batch, fetcher, args.db, args.output, workers=args.workers,
                        crawl_web=args.crawl_web, fetch_roles=not args.no_roles, fetch_financials=args.financials,
                        fetch_subunits=args.subunits, batch_registry=not args.no_batch_registry,
-                       wikidata=args.wikidata and args.crawl_web)
+                       wikidata=args.wikidata and args.crawl_web, site_pages=args.site_pages,
+                       filing_years=args.filing_years, fair_share=not args.no_fair_share,
+                       registry_snapshot=args.registry_snapshot)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if args.html is not None:

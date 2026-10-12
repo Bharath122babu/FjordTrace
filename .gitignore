@@ -5,3 +5,7 @@ __pycache__/
 out/*.sqlite3
 out/*.sqlite3-shm
 out/*.sqlite3-wal
+
+out/**/*.sqlite3
+out/**/*.sqlite3-shm
+out/**/*.sqlite3-wal

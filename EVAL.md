@@ -1,9 +1,19 @@
-# Evaluation and limits
+# Testing methodology and score honesty
 
-`python -m unittest discover -s tests -v` verifies input parsing, Mod-11 identity, exact-company denial, financial source schema and wrong-company quarantining, fiscal periods, page identity proof, refresh evidence preservation, 1,100-company mandatory-lookup request reservations, mock 11-request bulk registry prefetch, and the terminal-envelope contract.
+## Tests actually executed in this container
 
-Synthetic report: `out/synthetic-v02-report.json` and `out/synthetic-v02.jsonl` (100 input records; zero live network). Bulk tests and mock budget simulations are **not** real runtime/recall figures.
+- `python -m compileall -q fjordtrace tests`
+- `python -m unittest discover -s tests -q` — 29 passing tests
+- 100-company synthetic fixture CLI in a newly created Python virtual environment (no Python packages installed) — 100 outputs, no missing rows
+- `python -m fjordtrace.audit ...` — zero structural/evidence integrity errors on synthetic outputs
+- Mocked-network 1,100-company stress test — all 1,100 envelopes emitted; global requests bounded to 2,000
 
-Missing tests that still matter: live API schema and pagination, real 100-company output, blind held-out recall, annual PDF OCR fidelity, restricted access / 429 backoff, concurrency and crash recovery under 45-minute budget, no DNS rebinding, renderer UX in mobile/desktop browsers, and official Builderr evaluator validation.
+These confirm code behavior, **not** the official competition's 50 recall / 30 evidence / 12 synthesis / 8 UX scoring.
 
-Success must be evaluated in this order: wrong-company publications (zero), claim evidence completeness (100%), verified factual precision, recall/coverage vs independently annotated cases, refresh false-change rate, and request/runtime/cost budget. Compare new strategies only against matched company cohorts.
+## Hand-reviewed benchmark
+
+Use `python -m fjordtrace.benchmark` with gold JSONL containing *independently verified facts* and any explicitly reviewed wrong facts, using `evaluation/gold-template.jsonl` as a schema guide. For each field family, scored coverage proxy = 0.7 × (companies recovered / companies with gold claims) + 0.3 × (individual gold claims recovered / all gold claims). Unknown claims remain `unjudged` unless independently checked. Challenger promotion is rejected if it publishes any material known false claim or fails a minimum recall gain. There are separate source/evidence and runtime gates.
+
+## Remaining mandatory test
+
+Download Builderr's true starter reference agent and evaluator, run **real** 100-company smoke, and compare on a held-out and disjoint manual gold sample. Do not submit these synthetic result files as the mandatory live smoke report.

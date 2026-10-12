@@ -1,0 +1,6 @@
+.git
+out
+fixtures
+tests
+__pycache__
+*.sqlite3

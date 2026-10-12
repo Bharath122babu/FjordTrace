@@ -1,0 +1,18 @@
+name: deterministic-verify
+on: [push, pull_request]
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python syntax and offline regression suite
+        run: |
+          python -m compileall -q fjordtrace tests
+          python -m unittest discover -s tests -v
+      - name: Offline synthetic contract proof
+        run: |
+          python -m fjordtrace --input examples/synthetic-100.jsonl --output /tmp/ft.jsonl --db /tmp/ft.sqlite3 --report /tmp/ft-report.json --fixture-dir fixtures --financials --crawl-web
+          python -m fjordtrace.audit --input examples/synthetic-100.jsonl --output /tmp/ft.jsonl --db /tmp/ft.sqlite3 --report /tmp/audit.json

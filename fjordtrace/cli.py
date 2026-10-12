@@ -19,6 +19,9 @@ def main(argv=None):
     parser.add_argument("--timeout", type=float, default=5.0, help="Per-request timeout")
     parser.add_argument("--workers", type=int, default=12)
     parser.add_argument("--no-roles", action="store_true")
+    parser.add_argument("--subunits", action="store_true", help="Fetch exact-parent registered workplaces (one optional request/company)")
+    parser.add_argument("--no-batch-registry", action="store_true", help="Disable efficient official multi-company registry requests")
+    parser.add_argument("--wikidata", action="store_true", help="Wikidata exact-org website candidates (not claim evidence; requires --crawl-web)")
     parser.add_argument("--financials", action="store_true", help="Try legacy financial key-figures endpoint; validates identity and year")
     parser.add_argument("--crawl-web", action="store_true", help="Try registry-listed homepages only; requires robots and page identity proof")
     args = parser.parse_args(argv)
@@ -35,7 +38,9 @@ def main(argv=None):
     budget = Budget(args.max_requests, args.time_budget)
     fetcher = Fetcher(budget, fixtures=args.fixture_dir, timeout=args.timeout)
     report = run_batch(batch, fetcher, args.db, args.output, workers=args.workers,
-                       crawl_web=args.crawl_web, fetch_roles=not args.no_roles, fetch_financials=args.financials)
+                       crawl_web=args.crawl_web, fetch_roles=not args.no_roles, fetch_financials=args.financials,
+                       fetch_subunits=args.subunits, batch_registry=not args.no_batch_registry,
+                       wikidata=args.wikidata and args.crawl_web)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if args.html is not None:

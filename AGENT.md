@@ -1,22 +1,14 @@
-# Agent policy v0.1
+# FjordTrace operational policy
 
-**End goal:** maximize exact-entity, evidence-backed company facts without wrong-company publication. The agent never publishes financial values from an unverified identity or undated accounting period.
-
-## Publication gates
-
-1. Input must pass a Norwegian Mod-11 organisation-number checksum.
-2. Official legal-register response must itself identify the exact requested organisation number; otherwise withhold all claims.
-3. The official registry's `hjemmeside` field can support a website pointer. Page-extracted jobs and news require the same organisation number explicitly stated in the downloaded page content **and** in each individual posting's `hiringOrganization.identifier` or article's `publisher.identifier`.
-4. Financial API records must individually match the same organisation number and have a valid `YYYY-MM-DD` reporting period; otherwise withhold all numeric results.
-5. Claim records must include a source URL, snapshot content hash, UTC retrieval timestamp and source selector; reporting-period data must include a period.
-6. Missing/blocked/ambiguous/failed are distinct states. Never manufacture zero or omit a requested input row.
-7. Raw snapshot bytes are content-addressed, and historical revisions are retained in SQLite. Source refresh errors never remove previously supported records. Special case: official registry HTTP 410 leads to erasure as required by the source provider.
-8. No broad search, fake citation, hidden API key, model-led identity selection, or disallowed social-platform scraping.
-
-## Deliberately excluded from v0.1
-
-Automated search-result identity joins, arbitrary domain crawling, prohibited platform scraping, PDF number extraction without table validation, generative unsupported summaries, paid LLM calls, large-scale distributed work queues and automatic self-editing strategies.
-
-## Evaluation priorities
-
-Zero material wrong-company publications > source-backed factual precision > correct source dates > new field coverage > refresh correctness > throughput/cost. The synthetic smoke report measures **engineering shape only**, not judged factual accuracy or recall.
+- Never treat name similarity, query rank, or a social profile as proof of exact company identity.
+- Official BRREG response is the legal anchor; verify exact nine-digit Mod-11 organisation number in each record.
+- A registered URL is a registry-declared **candidate** until first-party content corroborates the same organisation number.
+- Wikidata organisation-number property P2333 and website P856 produce discovery candidates only; no Wikidata statement is material first-party evidence for company-owned jobs.
+- Parent-company, franchise, subsidiary and multi-entity domain relationships cannot be collapsed.
+- Every published material claim must reference a source snapshot, retrieval date and reporting period where applicable. Provenance is immutable; derivations cannot add new facts.
+- Annual figures require an official dated exact-entity accounting record and matching documented numeric field paths. When filings conflict, abstain.
+- For jobs, use only explicit same-legal-entity employer identity; a careers page alone does not establish a vacancy.
+- Use only permitted, robots-consistent first-party pages. Do not scrape access-restricted social/jobs platforms or infer licences from open-source scrapers.
+- Keep errors explicit; never erase old supported claims because a refresh failed. Do not manufacture zeros for unknowns.
+- Lock the request budget and preserve core lookup capacity before optional discovery.
+- Do not represent mock tests as real-company research, a Builderr qualification, or a predicted score.

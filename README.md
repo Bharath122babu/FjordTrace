@@ -1,81 +1,61 @@
-# FjordTrace 0.1 — Norwegian company research agent
+# FjordTrace v0.2 — Norwegian company intelligence
 
-**Status: reproducible early prototype, NOT an official submitted or qualified Builderr entry.** The supplied 100-company test is **synthetic offline**. It verifies 100 terminal envelopes, identity rejection and refresh behavior, not live recall or compliance with an undisclosed evaluator schema. No repository is published by this artifact.
+**Status: tested competition-oriented prototype, NOT an official Builderr submission, qualification, or winning score.** This repository contains **synthetic** fixtures and offline tests. Live third-party APIs were unavailable in the build environment; therefore no live 100-company smoke test or real recall measurement is claimed.
 
-## Single run command (Python 3.12+, no packages to install)
+## One command to run (Python >=3.12; no external Python packages)
+
+From repository root, with the **evaluator-supplied input file**:
 
 ```bash
-python -m fjordtrace --input official-batch.jsonl --output out/profiles.jsonl --db out/evidence.sqlite3 --report out/run-report.json --html out/profiles.html --max-requests 2000 --time-budget 2400
+python -m fjordtrace --input official-batch.jsonl --output out/profiles.jsonl --report out/report.json --db out/evidence.sqlite3 --html out/profiles.html --max-requests 2000 --time-budget 2400 --workers 12 --financials --subunits --crawl-web --wikidata
 ```
 
-Run from the repository root. The input file is **provided by Builderr**, not a built-in company list. Read the provided file in JSONL with `{"organisasjonsnummer":"900000006"}`, plain text one number per line, CSV, or a JSON array. Output JSONL retains input order and produces **exactly one envelope for every input item**. All unresolvable sources are explicit states; no missing financial figures are represented as zero.
+The agent reads the supplied batch (JSONL, JSON array, object wrapping `companies`/`organisations`, CSV or one organisation number per text line). It never selects its own official companies. Each input record gets **exactly one terminal envelope**. It uses nine-digit Norwegian organisation numbers, validated with the Mod-11 checksum.
 
-### Run the contained, synthetic 100-company smoke test
+If you need a low-risk baseline with fewer network requests, omit optional `--financials --subunits --crawl-web --wikidata`. `--no-roles` disables roles, `--no-batch-registry` disables the batched BRREG identity lookup. No API key is required, and no LLM is used. Set outbound `User-Agent` contact appropriately for the live evaluator; the demo UA is not a personal contact.
 
-```bash
-python -m fjordtrace --input examples/synthetic-100.jsonl --output out/synthetic-profiles.jsonl --report out/synthetic-report.json --db out/synthetic-evidence.sqlite3 --fixture-dir fixtures --financials --crawl-web --html out/synthetic-profiles.html
-```
+**CAUTION:** The official evaluator's exact command interface must be compared with Builderr's downloaded starter kit on a network-connected machine. The program currently follows the public written contract, plus relevant `organisation_number`, `run`, `claims`, `evidence`, `changes`, `operations`, `canonical_facts`, `canonical_profile`, `synthesis` projections seen in public repositories. Schema parity has **not** been certified by Builderr.
 
-Synthetic fixture organisation numbers, amounts, pages, and profiles are invented **for tests** and must never be represented as live Norwegian company facts or sent as a live smoke test. Open the generated HTML file in any browser.
-
-Tests (zero dependencies):
+## Offline smoke test (only synthetic)
 
 ```bash
+python -m fjordtrace --input examples/synthetic-100.jsonl --output out/synthetic-v02.jsonl --db out/synthetic-v02.sqlite3 --report out/synthetic-v02-report.json --html out/synthetic-v02.html --fixture-dir fixtures --financials --crawl-web
 python -m unittest discover -s tests -v
 ```
 
-### Optional coverage / request tradeoff
+The report has 100/100 emitted envelopes using fictional organisation numbers and fictional financial data. It is **not** the required live 100-company competition test. The additional 1,100-company stress test simulates a 2,000-request budget with mock official API responses. A separate 1,100-company registry prefetch test demonstrates 11 mock batch requests when official multi-organisation search returns the requested entities. These are performance *logic* proofs, not internet latency tests.
 
-`--financials` calls the **old preview** `/regnskapsregisteret/regnskap?orgNummer=...` API to extract **only numeric fields** whose source contains the **same organisation number and a full period-end date**. This API could disappear; missing or mismatched data is not published.
+## Implementation
 
-`--crawl-web` checks the registered `hjemmeside` domain for a permitted homepage and requires an exact organisation-number match **inside page content and inside the specific JSON-LD item publisher/hiring-organisation identifier** before publishing company-owned jobs/news. It does not scrape LinkedIn, Meta, Glassdoor, Google or other platforms. No blind search/automatic brand linking. The default disables external website crawling to minimize wrong-company attribution.
+1. **Primary identity:** official BRREG multi-company search (100 org numbers/request, fallback per company) gives legal identity, official role endpoints give named roles; Mod-11 and exact response identity required. Reserve capacity for all uncached entity lookups before optional requests.
+2. **Financials:** legacy official key-figures endpoint is optional and unstable. Published keys come only from documented schema paths with an exact organisation number, ISO-8601 period end, numeric finite value, and recorded currency (never assume NOK). Reject conflicting submissions of the same period.
+3. **Workplaces:** registered address plus optional BRREG subunits query; every subunit must explicitly identify the requested parent and a valid independent subunit organisation number. Partial results are clearly flagged.
+4. **Web identity:** use registry-declared URLs or optional Wikidata `P2333`→`P856` website *candidates*. Wikidata and search results are never claim evidence. A website must show the exact organisation number in visible text before any independently sourced claim is published. Explicitly identity-matched JobPosting/NewsArticle JSON-LD, declared social links and generic on-domain contact email are supported; no restricted-platform scraping.
+5. **Provenance:** content-addressed source snapshots, claim selectors, URLs, retrieval times, periods, and claim/evidence IDs. Derived canonical facts and synthesis cannot add raw facts.
+6. **Refresh:** SQLite tracks active and historical claims, immutable snapshots, typed change events and removal observations. Failed refreshes do not retire prior facts. Entity erasure signal purges stored records when established by official response.
+7. **Bounded runtime:** one output per input (even invalid/failed), 2,000 global request cap by default, 2,400-second budget, bounded worker pool, per-request timeouts, mock stress tests.
 
-`--no-roles` skips per-company public roles lookup. Defaults: entity lookup + roles per organisation number. Extra optional sources may exceed 2,000 requests across 1,000 companies. The request ceiling is global and never exceeded voluntarily, but the resulting coverage will suffer when it is reached. Lower the enabled adapters or supply approved local official registry snapshots in future revisions.
+### Output artifact structure
 
-### Zero-dependency install
+For each org: `organisation_number`, `organization_number`, `identity_anchor`, `legal_identity`, `annual_accounts`, `leadership`, `workplaces`, `website`, `website_identity`, `jobs`, `public_activity`, `claims`, `evidence`, `source_snapshots`, `availability`, `refresh`, `changes`, `run`, `operations`, `canonical_facts`, `canonical_profile`, `synthesis`, `errors`. Legal source fields remain traceable; an unknown fact stays unavailable, never numeric zero.
 
-No install step is needed: use Python 3.12+ from the clone root. Alternatively `python -m pip install .` installs the CLI using a pinned setuptools build requirement; this requires package download unless available on the clean machine. **The first command above requires no package installation.**
+### Externally accessed source rights
 
-## Evidence and data contract
+| Connector | Role | Licence/policy | Notes |
+|---|---|---|---|
+| `data.brreg.no/enhetsregisteret/api` | authoritative legal identity, roles, subunits | NLOD 2.0 | Official docs: https://data.brreg.no/enhetsregisteret/api/dokumentasjon/en/index.html |
+| `data.brreg.no/regnskapsregisteret/regnskap` | dated key financial results | NLOD 2.0, preview API | Official spec: https://raw.githubusercontent.com/brreg/regnskapsregister-api/main/src/main/resources/specification/regnskapsregister.json — archived/unmaintained, treat failures as unknown |
+| `query.wikidata.org/sparql` | exact-org website **candidate discovery only** | Wikimedia service policy; Wikidata CC0 | P2333 + P856 only; source links do not establish legal identity of website |
+| BRREG-listed or Wikidata-suggested HTTPS company-owned site | independently verified first-party jobs/news/contact | domain-specific robots / site rights | Only homepage with visible matching organisation number; no third-party scraping |
 
-An output envelope includes: `organization_number`, `status`, `legal_identity`, `annual_accounts`, `leadership`, `workplaces`, `website`, `jobs`, `public_activity`, `claims`, `evidence`, `source_snapshots`, `availability`, `refresh`, `summary`, `errors`, and `request_count`. States are `available`, `not_available`, `blocked`, `not_applicable`, `ambiguous`, `failed`. Each published claim references an immutable source snapshot (source URL, exact hash, retrieval timestamp, selector and reporting period where relevant).
+**No paid models, search APIs, user account credentials or secrets are used.** Declared third-party usage charges: $0; hosting, outbound bandwidth, possible paid access to company reports and compliance review are excluded. A real full-run cost/runtime report is still required.
 
-SQLite tables: `snapshots` (content addressed; immutable), `claims` (versioned by value, current flag, first/last observation), and `change_log` (typed changes and references). Repeating an identical fixture response produces no new changes. An error on source refresh preserves previously stored evidence. The emitted latest *profile* can be incomplete while historical verified claims remain queryable in SQLite.
+## Auditing and limitations
 
-**Important limitations:** The legal-register `sisteInnsendteAarsregnskap` year is not a financial result. Workplace locations currently include only the registered address, not branch/subunit discovery. Financial history only extends to results actually observed from the optional API (it does not discover all annual PDFs). Jobs and activities require JSON-LD on the verified registry-listed homepage. No paid API/model is needed. No official runtime load test, 411,160-universe audit, browser UX judge feedback, or 100-real-company smoke test has been performed here.
+- [AUDIT.md](AUDIT.md) — precise score-critical findings, corrections and open problems
+- [EVAL.md](EVAL.md) — evidence tests and development/validation limits
+- [AGENT.md](AGENT.md) — legal-entity matching, source-rights, abstention policy
+- [SUBMISSION.md](SUBMISSION.md) — steps still needed to create a genuinely eligible entry
+- [out/synthetic-v02-report.json](out/synthetic-v02-report.json) — offline 100-company smoke report
 
-## Security/rights
-
-- Official Norwegian entity and role API: NLOD 2.0: https://data.brreg.no/enhetsregisteret/api/dokumentasjon/en/index.html
-- Older accounts API: https://data.brreg.no/regnskapsregisteret/regnskap/swagger-ui/index.html ; **preview**, may be removed without notice.
-- JSON-LD website crawl: only homepage specifically listed in official registry; HTTPS only, same-host redirects, robots.txt gate, HTTP size cap, DNS public-IP check, content body must contain exact organisation number. Never scrape restricted platforms or silently infer association from company-name similarity. DNS rebinding TOCTOU protection and nuanced site licence review still need hardening before unrestricted operation.
-- Public-site crawling must respect applicable terms, rate limits, deletion requests and copyright. Verify permissions for each destination before broader use.
-- No secrets, models, paid third-party services, remote execution or telemetry.
-- CLI processes only supplied file paths; URLs never come from batch input. Per-request timeout defaults to 5s.
-- BRREG entity HTTP 410 triggers deletion of its saved snapshots and claim history. This prototype still requires privacy/legal review, retention scheduling and robust deletion testing before regulated production deployment.
-
-## Operational costs
-
-Current implementation has **$0 declared paid model/external API charges** per run; this excludes hosting, bandwidth and machine costs. Resource ceilings: 2,000 outbound requests, 2,400 seconds default. An actual official 1,000–1,100 company run may deliver much less coverage without an approved official registry snapshot. Run reports include request totals, time, status distribution. These are **not** official scores.
-
-## Submission checklist (NOT YET COMPLETE)
-
-- [x] One-command batch runner; no secrets, no dependencies at runtime
-- [x] One envelope per input, verified by synthetic 100-company regression test
-- [x] Claim-level evidence, exact-org identity policy, typed refresh journal
-- [x] Browser-readable responsive profiles
-- [ ] Real 100-company smoke test using permitted live sources
-- [ ] Verify exact official runner schema against Builderr starter kit
-- [ ] Benchmark official-sized batch and source budgets under actual evaluator conditions
-- [ ] Public Git repository URL and remote commit hash
-- [ ] Contact details and submitted email
-
-## Submission details to fill
-
-Agent name: FjordTrace 0.1  
-Models: None  
-External APIs: Brønnøysundregistrene entity/roles; optional preview Regnskapsregisteret  
-Licence: Agent code MIT (see LICENSE), official source data NLOD 2.0, sites subject to their terms  
-Paid API cost/batch: $0 declared; compute/network costs not included  
-Repo URL and exact published commit: **not available until you publish it**  
-Contact: **supply your own**
+Known gaps: no externally verified live recall, no confirmed exact Builderr starter-kit schema, no authorised job-feed client, no full-page site traversal, no robust annual-account PDF extraction, no safe DNS pinning for remote site fetches, no robust source-specific throttling, no commercial source licence agreements, no official evaluator validation, no remote GitHub repository. **These gaps can prevent qualification despite passing unit tests.** Website crawl and Wikidata are optional and should not be enabled for official scoring until your own network/source-rights tests succeed.

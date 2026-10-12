@@ -1,0 +1,48 @@
+{
+  "build": "FjordTrace 0.2",
+  "test_date": "2026-10-12",
+  "test_source": "fully synthetic local fixtures / mock HTTP; no live Norwegian company calls",
+  "automated_unit_tests": 17,
+  "unit_test_result": "passed",
+  "synthetic_100": {
+    "input_count": 100,
+    "output_count": 100,
+    "unique_companies": 100,
+    "status_counts": {
+      "available": 100,
+      "not_available": 0,
+      "blocked": 0,
+      "not_applicable": 0,
+      "ambiguous": 0,
+      "failed": 0
+    },
+    "outbound_requests": 0,
+    "elapsed_seconds": 0.21,
+    "external_api_cost_usd": 0.0,
+    "mode": "offline-fixture",
+    "note": "No competition accuracy/recall score inferred",
+    "registry_prefetched": 0,
+    "registry_batch_error": null,
+    "wikidata_website_candidates": 0,
+    "optional_sources_skipped_budget": 0,
+    "p50_company_ms": 9.82,
+    "p95_company_ms": 16.34,
+    "published_claims": 1600,
+    "profiles_with_verified_identity": 100,
+    "refresh_change_count": 1600,
+    "error_count": 0
+  },
+  "mock_1100_stress": {
+    "input_companies": 1100,
+    "terminal_outputs": 1100,
+    "verified_synthetic_core_identities": 1100,
+    "max_outbound_requests": 2000,
+    "simulated_outbound_requests": 2000,
+    "extra_sources_budget_skipped": 200,
+    "registry_batch_1100_in_100s": 11,
+    "source": "mock adapters, not measured live traffic"
+  },
+  "external_coverage_measured": false,
+  "official_builderr_score": null,
+  "qualification_claimed": false
+}

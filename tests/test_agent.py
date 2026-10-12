@@ -125,3 +125,22 @@ class FailureTests(unittest.TestCase):
             for name in ('claims','snapshots','change_log'):
                 self.assertEqual(db.db.execute(f'SELECT COUNT(*) FROM {name}').fetchone()[0],0)
             db.close()
+
+class RefreshRemovalTests(unittest.TestCase):
+    def test_successfully_observed_missing_role_retires_prior_role(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            org=read_batch(BASE/'examples'/'synthetic-100.jsonl')[0]
+            folder=root/org
+            folder.mkdir(parents=True)
+            for f in ('entity.json','roles.json'):
+                (folder/f).write_bytes((BASE/'fixtures'/org/f).read_bytes())
+            store=Store(root/'store.sqlite')
+            a=Agent(Fetcher(Budget(3,20),fixtures=root),fetch_roles=True)
+            first,raw=a.research(org)
+            store.commit(first,raw)
+            (folder/'roles.json').write_text('{"rollegrupper":[]}')
+            second,raw2=a.research(org)
+            changes=store.commit(second,raw2)
+            self.assertTrue(any(c['field']=='leadership' and c['change_type']=='removed' for c in changes))
+            store.close()

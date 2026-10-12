@@ -264,7 +264,7 @@ def company_envelope(org: str) -> dict:
     return {"organization_number": org, "status": "not_available", "legal_identity": None,
             "annual_accounts": {"latest_filing_year": None, "figures": None, "history": []},
             "leadership": [], "workplaces": [], "website": None, "jobs": [], "public_activity": [],
-            "claims": [], "evidence": [], "source_snapshots": [],
+            "claims": [], "evidence": [], "source_snapshots": [], "observed_fields": [], "financials_observed": False,
             "availability": {key: "not_available" for key in FAMILIES},
             "refresh": {"checked_at": utcnow(), "changes": [], "prior_evidence_preserved": True},
             "summary": "No verified company information available.", "errors": [], "request_count": 0}
@@ -318,7 +318,8 @@ class Agent:
             result["status"] = "ambiguous"
             result["availability"]["legal_identity"] = "ambiguous"
             result["errors"].append({"source": "entity", "state": "ambiguous", "message": "Official response organisation number mismatch"})
-            return result, raw_snapshots
+            result["source_snapshots"].clear()
+            return result, []
         add = result["claims"].append
 
         def claim(field, key, val, evidence, selector, period=None):
@@ -335,6 +336,7 @@ class Agent:
         for key, val in legal.items():
             claim("legal_identity", key, val, ev, selectors[key])
         result["availability"]["legal_identity"] = "available"
+        result["observed_fields"].extend(["legal_identity", "workplaces", "website", "annual_accounts"])
         result["status"] = "available"
         yr = entity.get("sisteInnsendteAarsregnskap")
         if isinstance(yr, (str, int)) and re.fullmatch(r"(?:19|20)\d\d", str(yr)):
@@ -346,7 +348,8 @@ class Agent:
             rr = get("roles", f"{REG}/enheter/{org}/roller")
             if rr:
                 roles, revid = rr
-                if isinstance(roles, dict):
+                if isinstance(roles, dict) and str(roles.get("organisasjonsnummer", org)) == org:
+                    result["observed_fields"].append("leadership")
                     for group in roles.get("rollegrupper", []):
                         for role in group.get("roller", []):
                             role_type = role.get("type") or {}
@@ -435,6 +438,7 @@ class Agent:
             out["availability"]["annual_accounts"] = "ambiguous"
             out["errors"].append({"source": "finance", "state": "ambiguous", "message": "No exact-entity accounts with dated reporting period"})
             return
+        out["financials_observed"] = True
         account = max(matching, key=lambda a: a["regnskapsperiode"]["tilDato"])
         period = account["regnskapsperiode"]["tilDato"]
         mapping = {"revenue": ("resultatregnskapResultat", "driftsresultat", "driftsinntekter", "sumDriftsinntekter"),
@@ -550,7 +554,7 @@ class Store:
                 self.db.execute("INSERT OR IGNORE INTO snapshots VALUES (?,?,?,?,?,?)",
                                 (ev["snapshot_id"], org, ev["url"], ev["content_sha256"], ev["retrieved_at"], raw_body))
         # Only deactivate previously published groups when that specific family was successfully observed.
-        complete = {family for family, state in out["availability"].items() if state == "available"}
+        complete = set(out.get("observed_fields", []))
         current = {}
         for c in out["claims"]:
             current[(c["field"], c["key"], normalized(c["value"]))] = c
@@ -573,7 +577,9 @@ class Store:
             self.db.execute("INSERT INTO claims VALUES (?,?,?,?,?,?,?,1) ON CONFLICT(organization_number,field,claim_key,value_json) DO UPDATE SET last_seen=excluded.last_seen,snapshot_id=excluded.snapshot_id,active=1",
                             (org, key[0], key[1], key[2], c["snapshot_id"], now, now))
         for key, sid in old.items():
-            if key not in current and key[0] in complete and not any(x["field"] == key[0] and x["key"] == key[1] and x["change_type"] == "updated" for x in changes):
+            if (key not in current and key[0] in complete
+                and not (key[0] == "annual_accounts" and key[1].startswith("financial:") and not out.get("financials_observed"))
+                and not any(x["field"] == key[0] and x["key"] == key[1] and x["change_type"] == "updated" for x in changes)):
                 # If a member disappears in successfully verified updated source, track removal.
                 self.db.execute("UPDATE claims SET active=0 WHERE organization_number=? AND field=? AND claim_key=? AND value_json=?", (org, *key))
                 changes.append({"change_type": "removed", "field": key[0], "key": key[1], "previous": json.loads(key[2]), "current": None,

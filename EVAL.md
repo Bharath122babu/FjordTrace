@@ -3,7 +3,7 @@
 ## Verified locally, in the container
 
 - Python 3.13.5, zero runtime dependencies (Python 3.12 is minimum declared but not separately tested here).
-- `python -m unittest discover -s tests -v`: **10/10 passed**.
+- `python -m unittest discover -s tests -v`: **11/11 passed**.
 - `examples/synthetic-100.jsonl` to `out/synthetic-profiles.jsonl`: 100 inputs, 100 results, 100 synthetic fixture identities resolved.
 - 1,500 claims from explicitly synthetic test fixtures (not real discoveries).
 - Exact-company financial mismatch fixture: rejected; no financial amounts published.

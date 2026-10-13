@@ -16,6 +16,13 @@ class UnsafeDestination(ValueError):
     pass
 
 
+class AliasCandidate(UnsafeDestination):
+    """A www alias is discovery only; callers must check its own robots and identity."""
+    def __init__(self, url: str):
+        super().__init__("Cross-origin www alias requires separate verification")
+        self.url = url
+
+
 def validate_url(url: str, *, host: str | None = None) -> urllib.parse.SplitResult:
     p = urllib.parse.urlsplit(url)
     if (p.scheme != "https" or not p.hostname or p.username or p.password
@@ -80,6 +87,10 @@ def fetch(url: str, *, timeout: float = 5.0, max_bytes: int = 850_000,
                 if not location:
                     raise UnsafeDestination("Redirect without location")
                 current = urllib.parse.urljoin(current, location)
+                destination = validate_url(current)
+                if (destination.hostname != origin and
+                    destination.hostname.removeprefix("www.") == origin.removeprefix("www.")):
+                    raise AliasCandidate(current)
                 validate_url(current, host=origin)
                 continue
             content_length = response.getheader("Content-Length")

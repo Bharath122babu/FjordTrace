@@ -1,5 +1,13 @@
 # Threat model and source rules
 
+**v0.4 update:** A generic HTTP 410 no longer authorizes history deletion.
+Transaction rollback, source-tamper refusal, process supervision, atomic output,
+exact JSON cell auditing and separate historical-claim states are implemented.
+Raw live evidence remains local pending privacy/retention review. Transport
+redirect hops need reconciliation with the official request-accounting contract.
+The rules below describe the original baseline; this update supersedes its
+legacy automatic-erasure behavior.
+
 **Trust zones.** The official Norwegian organisation number and exact BRREG entity are high-trust identity sources. Company HTML, JSON-LD, XML feeds, Wikidata suggestions and arbitrary linked URLs are untrusted input. Never execute them or use them to bypass identity or source terms. Social accounts linked from a company page are represented only as *declared*, not separately verified.
 
 **Outbound protection.** Public sites are requested over HTTPS and TLS SNI/certificate validation. DNS is resolved and screened for private, loopback, link-local, multicast, reserved and other non-global IPs; the chosen public IP is used directly in the TCP connection, stopping DNS-rebinding pivots. Every redirect is checked for same hostname and TLS. HTTP bodies, URLs and request time are bounded, and robots.txt must allow fetching. Note: `data.brreg.no` is the only special trusted government endpoint. The resolver itself must be trusted by the host. Credential-bearing requests are never sent to external websites.

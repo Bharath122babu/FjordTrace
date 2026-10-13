@@ -1,0 +1,8 @@
+{
+  "release_verification": "passed",
+  "unit_tests": 40,
+  "synthetic_profiles": 100,
+  "published_synthetic_claims": 1600,
+  "evidence_integrity_errors": 0,
+  "live_evaluator_score": "NOT MEASURED"
+}

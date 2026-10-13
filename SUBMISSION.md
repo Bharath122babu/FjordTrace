@@ -1,5 +1,10 @@
 # Signalpost submission — do not send without completing every item
 
+**v0.4 readiness:** Real 100/1,100 runs and public starter-validator checks now
+exist. Full submission remains NO-GO for the reasons in RELEASE_VALIDATION.md.
+Independent gold review, reliable external coverage, official runner semantics,
+operator contact and authorized remote publication are still outstanding.
+
 **Not yet an official submission.** This release intentionally does not invent a public GitHub URL, official score, live smoke-test evidence or contact identity.
 
 **Agent name:** FjordTrace 0.3

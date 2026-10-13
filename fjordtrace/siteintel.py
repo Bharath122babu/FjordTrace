@@ -72,8 +72,8 @@ def exact_organization(obj: Any, org: str, legal_name: str) -> bool:
         return any(exact_organization({"identifier": v}, org, legal_name) for v in ident)
     if isinstance(ident, dict):
         ident = ident.get("value")
-    if ident and re.sub(r"\D", "", str(ident)) == org:
-        return True
+    if ident:
+        return re.sub(r"\D", "", str(ident)) == org
     # Exact legal-name evidence can corroborate an already identity-verified
     # first-party website; never use fuzzy brand similarity to bridge entities.
     name = obj.get('name')
@@ -118,6 +118,14 @@ def extract_document(page: str, parser: SiteParser, org: str, legal_name: str,
             title = obj.get("title")
             issuer = obj.get("hiringOrganization")
             target = obj.get("url") or source_url
+            expires = obj.get("validThrough")
+            if expires:
+                # Expired or malformed validity dates cannot represent current hiring.
+                try:
+                    if date.fromisoformat(str(expires)[:10]) < date.today():
+                        continue
+                except ValueError:
+                    continue
             if not (period and isinstance(title, str) and 3 <= len(title.strip()) <= 200
                     and exact_organization(issuer, org, legal_name) and same_origin(str(target), source_url)):
                 continue
@@ -166,10 +174,13 @@ def crawl(agent, org: str, homepage: str, get, out: dict, claim) -> None:
             allowed = rp
         except NetworkError as e:
             if e.kind != "not_available" or str(e) != "HTTP 404":
+                for field in ("website", "jobs", "public_activity"):
+                    out["availability"][field] = e.kind
                 out["errors"].append({"source": "robots", "state": e.kind, "message": "Cannot establish robots permissions"})
                 return
     def can_fetch(url):
-        return same_origin(url, homepage) and (allowed is None or allowed.can_fetch(UA, url))
+        import os
+        return same_origin(url, homepage) and (allowed is None or allowed.can_fetch(os.environ.get("FJORDTRACE_USER_AGENT", UA), url))
     pages = []
     seen = set()
     def open_page(url):
@@ -187,6 +198,9 @@ def crawl(agent, org: str, homepage: str, get, out: dict, claim) -> None:
 
     initial = open_page(homepage)
     if not initial:
+        for field in ("website", "jobs", "public_activity"):
+            out["availability"][field] = "blocked"
+        out["website_identity"] = "unverified_source_blocked"
         return
     pool = [initial]
     proof = None
@@ -217,11 +231,13 @@ def crawl(agent, org: str, homepage: str, get, out: dict, claim) -> None:
     if multiple or not proof:
         out["website_identity"] = "ambiguous_multiple_org_numbers" if multiple else "ambiguous"
         out["availability"]["website"] = "ambiguous"
+        out["availability"]["jobs"] = out["availability"]["public_activity"] = "ambiguous"
         out["errors"].append({"source": "website", "state": "ambiguous", "message": "Website does not uniquely expose the exact legal organisation number on verified pages"})
         return
     out["website_identity"] = "exact_org_number_visible"
     out["website"] = homepage
     out["availability"]["website"] = "available"
+    out["availability"]["jobs"] = out["availability"]["public_activity"] = "blocked"
     claim("website", "verified_site_identity", homepage, proof[3], "html:visible_exact_orgnr")
     # Accept only verified first-party declarations. Never infer social account ownership.
     declared = set()

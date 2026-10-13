@@ -2,6 +2,7 @@
 """Single-command repeatable release verification; does not access external network."""
 from __future__ import annotations
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -21,7 +22,8 @@ def call(args, *, quiet=False):
 
 def main():
     call(['-m','compileall','-q','fjordtrace','tests'],quiet=True)
-    call(['-m','unittest','discover','-s','tests','-q'])
+    tests = call(['-m','unittest','discover','-s','tests','-q'])
+    test_count = int(re.search(r'Ran (\d+) tests', tests.stderr).group(1))
     with tempfile.TemporaryDirectory(prefix='fjordtrace-verify-') as temp:
         folder=Path(temp)
         output=folder/'100.jsonl'; db=folder/'raw.sqlite3'; stats=folder/'run.json'; audited=folder/'audit.json'
@@ -32,7 +34,7 @@ def main():
         r=json.loads(stats.read_text())
         a=json.loads(audited.read_text())
         assert r['input_count']==r['output_count']==100 and a['valid'], (r,a)
-        print(json.dumps({'release_verification':'passed','unit_tests':'29+','synthetic_profiles':r['output_count'],
+        print(json.dumps({'release_verification':'passed','unit_tests':test_count,'synthetic_profiles':r['output_count'],
                           'published_synthetic_claims':r['published_claims'],
                           'evidence_integrity_errors':a['audit_error_count'],
                           'live_evaluator_score':'NOT MEASURED'},indent=2))

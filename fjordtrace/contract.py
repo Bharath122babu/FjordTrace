@@ -6,7 +6,25 @@ CANONICAL = {
     "legal_identity": "company_record", "annual_accounts": "financials",
     "leadership": "people", "workplaces": "locations",
     "website": "company_website", "jobs": "jobs", "public_activity": "public_activity",
+    "relationships": "relationships",
 }
+
+TERMINAL = {"available": "complete", "not_available": "not_found",
+            "blocked": "blocked_policy", "not_applicable": "not_applicable",
+            "ambiguous": "source_error", "failed": "source_error"}
+
+
+def terminal_metadata(record: dict, run_id: str, started_at: str, completed_at: str) -> None:
+    """Starter-kit terminal protocol, alongside the six-state research protocol."""
+    record["organisation_number"] = record["organization_number"]
+    record["run"] = {"run_id": run_id, "started_at": started_at,
+                     "completed_at": completed_at,
+                     "terminal_status": "failed" if record["status"] == "failed" else "completed"}
+    record.update(run_id=run_id, started_at=started_at, completed_at=completed_at,
+                  state=TERMINAL[record["status"]])
+    record["modules"] = {family: {"state": TERMINAL[state], "retry_count": 0,
+                                 "final_timestamp": completed_at}
+                         for family, state in record["availability"].items()}
 
 def finalize(record: dict[str, Any], run_id: str, started_at: str, completed_at: str) -> dict[str, Any]:
     """Map verified claims to traceable facts and visible decision summaries."""
@@ -27,14 +45,22 @@ def finalize(record: dict[str, Any], run_id: str, started_at: str, completed_at:
             raise ValueError(f"Dangling evidence reference: {eid}")
         claim["availability"] = "available"
         claim["evidence_ids"] = [eid]
-        claim["confidence"] = 1.0 if evidence_map[eid]["source_type"] == "official_register" else 0.97
+        if evidence_map[eid]["source_type"] == "company_website":
+            identity = next((c["snapshot_id"] for c in record.get("claims", []) if c["key"] == "verified_site_identity"), None)
+            if not identity or identity not in evidence_map:
+                raise ValueError("Website claim lacks identity-proof evidence")
+            claim["identity_evidence_ids"] = [identity]
+            claim["evidence_ids"] = list(dict.fromkeys([eid, identity]))
+        claim.pop("confidence", None)
+        claim["evidence_category"] = evidence_map[eid]["source_type"]
         # Selector is a structural extraction locator, NOT necessarily a string span.
         area = CANONICAL.get(claim["field"])
         if area:
             fact = {"canonical_field": claim["field"] + "." + claim["key"],
                     "source_field": claim["field"], "value": claim["value"],
-                    "availability": "available", "confidence": claim["confidence"],
-                    "evidence_ids": [eid], "reporting_period": claim.get("reporting_period")}
+                    "availability": "available", "evidence_category": claim["evidence_category"],
+                    "evidence_ids": claim["evidence_ids"], "source_locator": claim.get("source_locator"),
+                    "reporting_period": claim.get("reporting_period")}
             facts.append(fact)
             canonical[area].append(fact)
     record["identity_anchor"] = {
@@ -43,10 +69,7 @@ def finalize(record: dict[str, Any], run_id: str, started_at: str, completed_at:
         "state": record.get("availability", {}).get("legal_identity", "not_available"),
         "evidence_ids": [c["snapshot_id"] for c in record.get("claims", []) if c["field"] == "legal_identity"][:1],
     }
-    record["organisation_number"] = org
-    record["run"] = {"run_id": run_id, "started_at": started_at,
-                     "completed_at": completed_at,
-                     "terminal_status": "completed" if record["status"] != "failed" else "failed"}
+    terminal_metadata(record, run_id, started_at, completed_at)
     record["operations"] = {"requests": record.get("request_count", 0),
                             "runtime_ms": record.get("runtime_ms", 0),
                             "third_party_cost_usd": 0.0}
@@ -65,4 +88,7 @@ def finalize(record: dict[str, Any], run_id: str, started_at: str, completed_at:
         "unknowns": [field for field, state in record.get("availability", {}).items() if state != "available"],
         "generation": {"mode": "deterministic_zero_network", "llm_used": False, "new_facts_created": False},
     }
+    record["profile"] = {"organisation_number": org, "legal_identity": record.get("legal_identity"),
+                         "availability": record["availability"], "canonical_profile": record["canonical_profile"],
+                         "claims": record["claims"], "evidence": record["evidence"], "summary": record.get("summary", "")}
     return record

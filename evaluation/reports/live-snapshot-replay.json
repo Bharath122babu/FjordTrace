@@ -1,0 +1,8 @@
+{
+  "network_requests": 0,
+  "snapshot_origin": "previous live API run; not a new live run",
+  "first_change_count": 3753,
+  "second_change_count": 0,
+  "idempotent": true,
+  "input_count": 100
+}

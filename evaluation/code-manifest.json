@@ -1,0 +1,20 @@
+{
+  "hash_basis": "SHA-256 of UTF-8 source after CRLF-to-LF normalization; version metadata was finalized after live runs",
+  "files": {
+    "fjordtrace/__init__.py": "ddc3dab68a416ee527bbe1fe353c775fdcf9db7995f7fdb7568871054dbd303d",
+    "fjordtrace/__main__.py": "84a7e4f8687d47e7fb81a80a5cea84d179c973fec45daf90f3c5d860e9f3ae69",
+    "fjordtrace/audit.py": "fe6ee451da89efd5b542bd1a273c5a71018f23a80cdc35affcf2820528a96fe5",
+    "fjordtrace/benchmark.py": "0dd032cf528b0ae6b8ce475085e5d5b3ba073401a0762c76b2eb33a90f970cf7",
+    "fjordtrace/cli.py": "b246ac7ca4930fd4e5cece7ba8187c4bc13ead539e87fd9f8e79db201e51417b",
+    "fjordtrace/contract.py": "e384aa9362a7efe23bdb7858bdc203cec1a079f8e0309323afd9d318fc7a64ab",
+    "fjordtrace/core.py": "6d3180edc46b41295fdb1963ab738ae52ca01128b463830ac9cfdafdf66db932",
+    "fjordtrace/coverage.py": "16d7cdc1ee7ee8d16c5f4f197a299258d7c49a385d718b17a8c6672e3ea23630",
+    "fjordtrace/provenance.py": "4dd485c6df6b0edd4af9fc75334b9466e101e8b3481bca35497d089f7078bdf4",
+    "fjordtrace/registry_cache.py": "ceeccfeff766cfcae24b59b805047c752258943450d99690f29a4a880cc5b9b5",
+    "fjordtrace/relations.py": "5c3e014190029343b1d08e48514e74703ad81272a5a63a8b840acfd1d06c0d2f",
+    "fjordtrace/runtime.py": "5189eac265050352fa7332b813a10bed4bb905a283fcf60e5aae2f5855026c60",
+    "fjordtrace/safe_transport.py": "83a020d88fb1b9d7022a2ea3192a1029763b790649c6e2b4f393bae52c5d4b44",
+    "fjordtrace/siteintel.py": "fee3b4d0f7d124d289c86203eb26b862eca3ecd6b89664abeba17de461c98fcd",
+    "fjordtrace/viewer.py": "660fe97f6d0131addd1ef59b18e7d12f3cd12c82e7160bd78a39c6defa522577"
+  }
+}

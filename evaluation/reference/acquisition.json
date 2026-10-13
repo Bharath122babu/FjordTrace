@@ -1,0 +1,45 @@
+{
+  "retrieved_at": "2026-10-12T20:48:49.540120+00:00",
+  "sources": [
+    {
+      "url": "https://www.builderr.ai/starter-briefs/signalpost.md",
+      "final_url": "https://www.builderr.ai/starter-briefs/signalpost.md",
+      "status": 200,
+      "bytes": 10351,
+      "sha256": "924ff60e1dab437c63806846aa19eaa29d84d8e87132983c4e5d9f7336214c32",
+      "path": "evaluation\\reference\\signalpost.md"
+    },
+    {
+      "url": "https://www.builderr.ai/docs/signalpost-evaluation-harness.md",
+      "final_url": "https://www.builderr.ai/docs/signalpost-evaluation-harness.md",
+      "status": 200,
+      "bytes": 7137,
+      "sha256": "e9f994e2fa34750411487e9fab82dbffd55dc1bb16efe9021906b92896229d45",
+      "path": "evaluation\\reference\\signalpost-evaluation-harness.md"
+    },
+    {
+      "url": "https://www.builderr.ai/starter-briefs/signalpost-sources.md",
+      "final_url": "https://www.builderr.ai/starter-briefs/signalpost-sources.md",
+      "status": 200,
+      "bytes": 2567,
+      "sha256": "f080470ab29d5c6da243d812e35d0ae0aa3d35f5871d62dfef90422df1b8f630",
+      "path": "evaluation\\reference\\signalpost-sources.md"
+    },
+    {
+      "url": "https://www.builderr.ai/starter-briefs/signalpost-agent-playbook.md",
+      "final_url": "https://www.builderr.ai/starter-briefs/signalpost-agent-playbook.md",
+      "status": 200,
+      "bytes": 6886,
+      "sha256": "0b165301576e1ad09c210bba48dd61bb2669752a07abaeb1188df4099bd4844e",
+      "path": "evaluation\\reference\\signalpost-agent-playbook.md"
+    },
+    {
+      "url": "https://builderr.ai/signalpost-starter-kit.tar.gz",
+      "final_url": "https://builderr.ai/signalpost-starter-kit.tar.gz",
+      "status": 200,
+      "bytes": 252373,
+      "sha256": "d48da9910ea7de07d2bf51ab265539a35fe07002a6c1ca5787df81316dfabbf6",
+      "path": "evaluation\\reference\\signalpost-starter-kit.tar.gz"
+    }
+  ]
+}

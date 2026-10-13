@@ -1,0 +1,26 @@
+{
+  "input_count": 100,
+  "financial_profiles": {
+    "baseline": 0,
+    "challenger": 100
+  },
+  "published_claims": {
+    "baseline": 1286,
+    "challenger": 3753
+  },
+  "source_grounding": "All 2,475 numeric claims resolve to exact immutable JSON source cells; seven corroborated visually against official PDF",
+  "independent_precision_recall": "NOT MEASURED",
+  "verified_sites_jobs_news": {
+    "baseline": [
+      0,
+      0,
+      0
+    ],
+    "challenger": [
+      0,
+      0,
+      0
+    ]
+  },
+  "promotion_verdict": "Operational/structured financial improvement only; competitive coverage promotion remains blocked"
+}

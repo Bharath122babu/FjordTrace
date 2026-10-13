@@ -23,6 +23,8 @@ def run_audit(input_file: Path, output_file: Path, db_file: Path | None = None) 
     if len(originals) != len(records):
         errors.append(f"Input/output count differs: {len(originals)} vs {len(records)}")
     db = None
+    if db_file and not db_file.is_file():
+        errors.append("Requested evidence database does not exist")
     if db_file and db_file.is_file():
         db = sqlite3.connect(f"file:{db_file.resolve()}?mode=ro", uri=True)
     for i, record in enumerate(records):
@@ -59,6 +61,32 @@ def run_audit(input_file: Path, output_file: Path, db_file: Path | None = None) 
                 errors.append(f"Row {i}: claim with unbacked snapshot")
                 continue
             ev = snap[c["snapshot_id"]]
+            locator = c.get("source_locator", {})
+            if db and locator.get("kind") == "json_path":
+                item = db.execute("SELECT content FROM snapshots WHERE organization_number=? AND id=?", (org, c["snapshot_id"])).fetchone()
+                if item:
+                    try:
+                        from .provenance import resolve_json_path
+                        source_body = json.loads(item[0])
+                        resolved = resolve_json_path(source_body, locator["path"])
+                        if resolved != locator.get("source_value"):
+                            errors.append(f"Row {i}: source locator does not resolve to recorded value")
+                        if c.get("field") == "annual_accounts" and str(c.get("key", "")).startswith("financial:"):
+                            if resolved != c.get("value", {}).get("amount"):
+                                errors.append(f"Row {i}: financial amount differs from immutable source cell")
+                            # Exact period and legal-entity scope must agree with
+                            # the same array record as the amount, not another filing.
+                            import re
+                            match = re.match(r"\$\[(\d+)\]", locator["path"])
+                            account = source_body[int(match.group(1))] if match else source_body
+                            if (str(account.get("virksomhet", {}).get("organisasjonsnummer")) != org
+                                or account.get("regnskapstype") not in (None, "SELSKAP")
+                                or account.get("regnskapsperiode", {}).get("tilDato") != c.get("reporting_period")
+                                or account.get("valuta") != c.get("value", {}).get("currency")):
+                                errors.append(f"Row {i}: financial identity, scope, period or currency differs from source")
+                        findings["resolved_json_locators"] += 1
+                    except (ValueError, KeyError, TypeError, IndexError):
+                        errors.append(f"Row {i}: invalid exact source locator")
             if c.get("source_url") != ev.get("url") or c.get("content_sha256") != ev.get("content_sha256"):
                 errors.append(f"Row {i}: source metadata mismatched evidence")
             if not c.get("retrieved_at") or not c.get("selector") or c.get("identity_verified") is not True:

@@ -6,6 +6,7 @@ Sources are deliberately restricted instead of permitting generic search-result 
 from __future__ import annotations
 
 import concurrent.futures
+import copy
 import os
 import datetime as dt
 import gzip
@@ -32,7 +33,7 @@ REG = "https://data.brreg.no/enhetsregisteret/api"
 FIN = "https://data.brreg.no/regnskapsregisteret/regnskap"
 STATES = ("available", "not_available", "blocked", "not_applicable", "ambiguous", "failed")
 FAMILIES = ("legal_identity", "annual_accounts", "leadership", "workplaces", "website", "jobs", "public_activity")
-UA = "FjordTrace/0.3 (evidence-first; configure FJORDTRACE_USER_AGENT with valid contact)"
+UA = "FjordTrace/0.4 (Norwegian company research; local validation)"
 
 
 def utcnow() -> str:
@@ -157,6 +158,7 @@ class Response:
     body: bytes
     retrieved_at: str
     content_type: str = "application/json"
+    upstream_body: bytes | None = None
 
 
 class GuardRedirect(urllib.request.HTTPRedirectHandler):
@@ -181,6 +183,8 @@ class Fetcher:
         self.prefetched: dict[str, Response] = {}
         self.prefetched_site_candidates: dict[str, dict] = {}
         self.bulk_error: str | None = None
+        self.request_log: list[dict] = []
+        self.history_next_at = 0.0
         self.opener = urllib.request.build_opener(GuardRedirect())
         self.opener.addheaders = [("User-Agent", UA), ("Accept", "application/json,text/html;q=0.8")]
 
@@ -199,6 +203,9 @@ class Fetcher:
                                "Global request/time budget exhausted; source not checked")
         with self.usage_lock:
             self.usage[orgnr] = self.usage.get(orgnr, 0) + 1
+            attempt = {"organisation_number": orgnr, "kind": kind, "url": url,
+                       "started_at": utcnow(), "state": "attempted", "bytes": 0}
+            self.request_log.append(attempt)
         parsed = urllib.parse.urlsplit(url)
         if parsed.scheme != "https" or parsed.username or parsed.password or parsed.port not in (None, 443):
             raise NetworkError("blocked", "Unsafe URL")
@@ -222,8 +229,16 @@ class Fetcher:
                 host_delay = self.host_next_request_at.get(host, 0) - time.monotonic()
                 if host_delay > 0:
                     time.sleep(host_delay)
+                if kind in ("filing_years", "account_pdf"):
+                    history_delay = self.history_next_at - time.monotonic()
+                    if history_delay > 0:
+                        time.sleep(min(history_delay, self.budget.remaining()))
+                    self.history_next_at = time.monotonic() + 2.1
                 self.next_request_at = time.monotonic() + 0.04
                 self.host_next_request_at[host] = time.monotonic() + self.host_min_interval
+            timeout = min(self.timeout, self.budget.remaining() - 1)
+            if timeout <= 0:
+                raise NetworkError("failed", "Deadline reached during pacing")
             size_limit = 850_000 if kind in ("website", "robots", "feed") else 3_000_000
             user_agent = os.environ.get("FJORDTRACE_USER_AGENT", UA)
             if parsed.hostname != "data.brreg.no":
@@ -232,28 +247,38 @@ class Fetcher:
                     final_url, status, body, content_type = safe_fetch(url, timeout=timeout,
                         max_bytes=size_limit, user_agent=user_agent)
                 except UnsafeDestination as exc:
-                    raise NetworkError("blocked", str(exc)) from exc
+                    failure = NetworkError("blocked", str(exc))
+                    if hasattr(exc, "url"):
+                        failure.redirect_candidate = exc.url
+                    raise failure from exc
                 if status == 404:
                     raise NetworkError("not_available", "HTTP 404")
                 if status in (401, 403, 410, 429):
                     raise NetworkError("blocked", f"HTTP {status}")
                 if status >= 400:
                     raise NetworkError("failed", f"HTTP {status}")
+                attempt.update(state="available", status=status, bytes=len(body), completed_at=utcnow())
                 return Response(final_url, status, body, utcnow(), content_type)
             req = urllib.request.Request(url, headers={"User-Agent": user_agent, "Accept": "application/json,text/html;q=0.8"})
             with self.opener.open(req, timeout=timeout) as res:
                 body = res.read(size_limit + 1)
                 if len(body) > size_limit:
                     raise NetworkError("blocked", "Response body too large")
+                attempt.update(state="available", status=res.status, bytes=len(body), completed_at=utcnow())
                 return Response(res.url, res.status, body, utcnow(), res.headers.get_content_type())
         except urllib.error.HTTPError as e:
+            attempt.update(state="http_error", status=e.code, completed_at=utcnow())
             if e.code == 404:
                 raise NetworkError("not_available", f"HTTP {e.code}")
             if e.code in (401, 403, 410, 429):
                 raise NetworkError("blocked", f"HTTP {e.code}")
             raise NetworkError("failed", f"HTTP {e.code}")
         except (urllib.error.URLError, TimeoutError, socket.timeout, OSError) as e:
+            attempt.update(state="failed", error=type(e).__name__, completed_at=utcnow())
             raise NetworkError("failed", f"Network unavailable: {type(e).__name__}")
+        except NetworkError as e:
+            attempt.update(state=e.kind, error=str(e), completed_at=utcnow())
+            raise
 
     @staticmethod
     def _validate_public_host(host: str) -> None:
@@ -301,7 +326,8 @@ def prefetch_registry(fetcher: Fetcher, orgs: list[str], chunk_size: int = 100) 
             for org, row in unique.items():
                 # Snapshot is exact per-entity object, derived exclusively from a named API result.
                 raw = normalized(row).encode("utf-8")
-                fetcher.prefetched[org] = Response(resp.url, resp.status, raw, resp.retrieved_at)
+                fetcher.prefetched[org] = Response(resp.url, resp.status, raw, resp.retrieved_at,
+                                                  upstream_body=resp.body)
         except (NetworkError, TypeError, ValueError, KeyError) as e:
             fetcher.bulk_error = type(e).__name__ + ": " + str(e)[:100]
             # Individual entity lookups remain available, so no false empty results.
@@ -316,30 +342,39 @@ class SiteParser(HTMLParser):
         self.feed_links: list[str] = []
         self.scripts: list[str] = []
         self._script = False
+        self._hidden = 0
+        self._script_parts: list[str] = []
         self._href: str | None = None
         self._linktext = ""
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]):
         d = dict(attrs)
+        if tag in ("script", "style", "template", "noscript"):
+            self._hidden += 1
         if (tag == "link" and d.get("href") and d.get("type", "").lower() in
                 ("application/rss+xml", "application/atom+xml") and "alternate" in d.get("rel", "").lower()):
             self.feed_links.append(d["href"])
         if tag == "script" and d.get("type") == "application/ld+json":
             self._script = True
+            self._script_parts = []
         if tag == "a" and d.get("href"):
             self._href, self._linktext = d["href"], ""
 
     def handle_data(self, data: str):
         if self._script:
-            self.scripts.append(data)
-        elif data.strip():
+            self._script_parts.append(data)
+        elif not self._hidden and data.strip():
             self.parts.append(data)
         if self._href:
             self._linktext += data
 
     def handle_endtag(self, tag: str):
         if tag == "script":
+            if self._script:
+                self.scripts.append("".join(self._script_parts))
             self._script = False
+        if tag in ("script", "style", "template", "noscript"):
+            self._hidden = max(0, self._hidden - 1)
         if tag == "a" and self._href:
             self.links.append((self._href, self._linktext.strip()))
             self._href = None
@@ -378,7 +413,7 @@ def company_envelope(org: str) -> dict:
     return {"organization_number": org, "status": "not_available", "legal_identity": None,
             "annual_accounts": {"latest_filing_year": None, "figures": None, "history": []},
             "leadership": [], "workplaces": [], "website": None, "website_identity": "not_available", "jobs": [], "public_activity": [],
-            "claims": [], "evidence": [], "source_snapshots": [], "observed_fields": [], "financials_observed": False,
+            "claims": [], "evidence": [], "relationships": [], "source_snapshots": [], "observed_fields": [], "financials_observed": False,
             "availability": {key: "not_available" for key in FAMILIES},
             "refresh": {"checked_at": utcnow(), "changes": [], "prior_evidence_preserved": True},
             "summary": "No verified company information available.", "errors": [], "request_count": 0}
@@ -386,10 +421,11 @@ def company_envelope(org: str) -> dict:
 
 class Agent:
     def __init__(self, fetcher: Fetcher, crawl_web: bool = False, fetch_roles: bool = True, fetch_financials: bool = False, fetch_subunits: bool = False,
-                 site_pages: int = 4, filing_years: bool = False):
+                 site_pages: int = 4, filing_years: bool = False, fetch_groups: bool = False):
         self.fetcher, self.crawl_web, self.fetch_roles, self.fetch_financials, self.fetch_subunits = fetcher, crawl_web, fetch_roles, fetch_financials, fetch_subunits
         self.site_pages = site_pages
         self.filing_years = filing_years
+        self.fetch_groups = fetch_groups
 
     def research(self, org: str) -> tuple[dict, list[tuple[str, bytes]]]:
         result = company_envelope(org)
@@ -413,11 +449,21 @@ class Agent:
                       "retrieved_at": response.retrieved_at, "content_sha256": digest(response.body),
                       "source_type": "company_website" if kind in ("website", "feed") else "candidate_discovery" if kind == "wikidata_batch" else "official_register",
                       "http_status": response.status, "extraction_method": "official_batch_projection_v2" if kind == "entity" and org in self.fetcher.prefetched else "deterministic_v2"}
+                if response.upstream_body is not None:
+                    upstream_sid = digest((org + response.url + "\n").encode() + response.upstream_body)
+                    result["source_snapshots"].append({**ev, "snapshot_id": upstream_sid,
+                        "content_sha256": digest(response.upstream_body),
+                        "extraction_method": "raw_official_batch_response"})
+                    raw_snapshots.append((upstream_sid, response.upstream_body))
+                    ev["derived_from_snapshot"] = upstream_sid
+                    ev["source_row_key"] = org
                 result["source_snapshots"].append(ev)
                 raw_snapshots.append((sid, response.body))
                 return data, ev
             except NetworkError as e:
                 result["errors"].append({"source": kind, "state": e.kind, "message": str(e)})
+                if hasattr(e, "redirect_candidate"):
+                    result["errors"][-1]["redirect_candidate"] = e.redirect_candidate
                 family = {"entity": "legal_identity", "roles": "leadership", "finance": "annual_accounts", "website": "website", "subunits": "workplaces"}.get(kind)
                 if family and result["availability"][family] not in ("available", "ambiguous"):
                     result["availability"][family] = e.kind
@@ -429,9 +475,7 @@ class Agent:
         item = get("entity", f"{REG}/enheter/{org}")
         if item is None:
             result["status"] = result["availability"]["legal_identity"]
-            # BRREG HTTP 410 indicates a legally removed entity; purge any stored copies.
-            if any(x.get("source") == "entity" and "HTTP 410" in x.get("message", "") for x in result["errors"]):
-                result["legal_erasure"] = True
+            # A transport-level 410 alone is not a verified legal erasure request.
             return result, raw_snapshots
         entity, ev = item
         if not isinstance(entity, dict) or str(entity.get("organisasjonsnummer", "")) != org:
@@ -470,8 +514,10 @@ class Agent:
                 roles, revid = rr
                 if isinstance(roles, dict) and str(roles.get("organisasjonsnummer", org)) == org:
                     result["observed_fields"].append("leadership")
-                    for group in roles.get("rollegrupper", []):
-                        for role in group.get("roller", []):
+                    for gi, group in enumerate(roles.get("rollegrupper", [])):
+                        for ri, role in enumerate(group.get("roller", [])):
+                            if role.get("avregistrert") or (role.get("person") or {}).get("erDoed"):
+                                continue
                             role_type = role.get("type") or {}
                             person = role.get("person") or {}
                             name_val = person.get("navn") or {}
@@ -486,7 +532,7 @@ class Agent:
                                 continue
                             relation = {"name": fullname, "role": role_type.get("beskrivelse") or role_type.get("kode"), "role_code": role_type.get("kode")}
                             result["leadership"].append(relation)
-                            claim("leadership", f"role:{role_type.get('kode','unknown')}:{fullname}", relation, revid, "$.rollegrupper[*].roller[*]")
+                            claim("leadership", f"role:{role_type.get('kode','unknown')}:{fullname}", relation, revid, f"$.rollegrupper[{gi}].roller[{ri}]")
                     result["availability"]["leadership"] = "available" if result["leadership"] else "not_available"
         if legal["registered_address"]:
             result["workplaces"].append({"kind": "registered_address", "address": legal["registered_address"]})
@@ -494,6 +540,18 @@ class Agent:
             result["availability"]["workplaces"] = "available"
         if self.fetch_subunits:
             self._subunits(org, get, result, claim)
+        if self.fetch_groups:
+            from .relations import exact_group_edges
+            group = get("group", f"{REG}/konsernstruktur/{org}")
+            if group:
+                try:
+                    edges = exact_group_edges(group[0], org)
+                    for edge, selector in edges:
+                        result["relationships"].append(edge)
+                        claim("relationships", "subsidiary:" + edge["child_orgnr"], edge, group[1], selector, edge.get("effective_date"))
+                    result["observed_fields"].append("relationships")
+                except ValueError as exc:
+                    result["errors"].append({"source": "group", "state": "ambiguous", "message": str(exc)})
         homepage = entity.get("hjemmeside")
         wikidata_candidate = self.fetcher.prefetched_site_candidates.get(org)
         if (not isinstance(homepage, str) or not homepage.strip()) and wikidata_candidate:
@@ -501,7 +559,9 @@ class Agent:
             result["website_candidate"] = wikidata_candidate
         if isinstance(homepage, str) and homepage.strip():
             domain = homepage.strip()
-            if not domain.startswith(("https://", "http://")):
+            if domain.startswith("http://"):
+                domain = "https://" + domain[7:]
+            elif not domain.startswith("https://"):
                 domain = "https://" + domain
             u = urllib.parse.urlsplit(domain)
             if u.scheme == "https" and u.hostname and u.port in (None, 443) and not u.username and not u.password:
@@ -511,7 +571,7 @@ class Agent:
                 else:
                     result["website"] = domain
                     result["website_identity"] = "registry_declared_candidate"
-                    result["availability"]["website"] = "available"
+                    result["availability"]["website"] = "ambiguous"
                     # This means the legal register lists the URL; it does NOT prove
                     # independent site ownership or brand relationship.
                     claim("website", "registry_declared_website", domain, ev, "$.hjemmeside")
@@ -537,7 +597,7 @@ class Agent:
                    (s == "financial results" and not result["annual_accounts"]["figures"]) or
                    (s == "jobs" and not result["jobs"]) or
                    (s == "public activity" and not result["public_activity"]) or
-                   (s == "verified company website" and not result["website"])]
+                   (s == "verified company website" and result["website_identity"] != "exact_org_number_visible")]
         if unknown:
             segments.append("Not established: " + ", ".join(unknown) + ".")
         result["summary"] = " ".join(segments)
@@ -582,7 +642,7 @@ class Agent:
             out["subunits_complete"] = True
 
     def _finance(self, org, get, out, claim):
-        url = f"{FIN}?{urllib.parse.urlencode({'orgNummer': org})}"
+        url = f"{FIN}/{org}"
         rr = get("finance", url)
         if not rr:
             return
@@ -598,13 +658,18 @@ class Agent:
             out["availability"]["annual_accounts"] = "ambiguous"
             return
         matching = []
-        for account in accounts:
+        for index, account in enumerate(accounts):
             if not isinstance(account, dict):
                 continue
             ident = ((account.get("virksomhet") or {}).get("organisasjonsnummer"))
             period = (account.get("regnskapsperiode") or {}).get("tilDato")
-            if str(ident or "") == org and isinstance(period, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", period):
-                matching.append(account)
+            try:
+                parsed_period = dt.date.fromisoformat(period) if isinstance(period, str) else None
+            except ValueError:
+                parsed_period = None
+            if (str(ident or "") == org and parsed_period and parsed_period <= dt.datetime.now(dt.timezone.utc).date()
+                    and account.get("regnskapstype") in (None, "SELSKAP")):
+                matching.append((index, account))
         if not matching:
             out["availability"]["annual_accounts"] = "ambiguous"
             out["errors"].append({"source": "finance", "state": "ambiguous", "message": "No exact-entity accounts with dated reporting period"})
@@ -628,11 +693,11 @@ class Agent:
         # Revised filings can disagree for the same period. Do not silently pick
         # an arbitrary version when the source lacks a trusted revision order.
         periods = {}
-        for candidate in matching:
-            periods.setdefault(candidate["regnskapsperiode"]["tilDato"], []).append(candidate)
+        for index, candidate in matching:
+            periods.setdefault(candidate["regnskapsperiode"]["tilDato"], []).append((index, candidate))
         safe_accounts = []
         for period, filings in periods.items():
-            values = {normalized({k: f.get(k) for k in ("resultatregnskapResultat", "eiendeler", "egenkapitalGjeld", "valuta")}) for f in filings}
+            values = {normalized({k: f.get(k) for k in ("resultatregnskapResultat", "eiendeler", "egenkapitalGjeld", "valuta")}) for _, f in filings}
             if len(values) > 1:
                 conflicts_found = True
                 out["errors"].append({"source": "finance", "state": "ambiguous",
@@ -640,7 +705,7 @@ class Agent:
             else:
                 safe_accounts.append(filings[0])
         complete_history = []
-        for account in sorted(safe_accounts, key=lambda a: a["regnskapsperiode"]["tilDato"], reverse=True):
+        for index, account in sorted(safe_accounts, key=lambda a: a[1]["regnskapsperiode"]["tilDato"], reverse=True):
             period = account["regnskapsperiode"]["tilDato"]
             currency = account.get("valuta")
             if not isinstance(currency, str) or not re.fullmatch(r"[A-Z]{3}", currency):
@@ -652,8 +717,11 @@ class Agent:
                     value = value.get(part) if isinstance(value, dict) else None
                 if type(value) in (int, float) and __import__("math").isfinite(value) and abs(value) < 10**18:
                     figures[key] = {"amount": value, "currency": currency,
-                                    "period_end": period, "unit": "as_reported"}
-                    claim("annual_accounts", f"financial:{period}:{key}", figures[key], ev, "$" + "." + ".".join(path), period)
+                                    "period_end": period, "period_start": account.get("regnskapsperiode", {}).get("fraDato"),
+                                    "account_type": account.get("regnskapstype") or "unspecified",
+                                    "unit": "as_reported"}
+                    locator = f"$[{index}]" if isinstance(rr[0], list) else "$"
+                    claim("annual_accounts", f"financial:{period}:{key}", figures[key], ev, locator + "." + ".".join(path), period)
             if figures:
                 complete_history.append({"period_end": period, "figures": figures})
         if complete_history:
@@ -681,21 +749,41 @@ class Agent:
         if safe:
             out["annual_accounts"]["available_pdf_years"] = safe
             for yr in safe:
+                original_index = next(i for i, value in enumerate(years) if str(value) == str(yr))
+                prefix = "$" if isinstance(body, list) else "$.aar" if "aar" in body else "$.years"
                 claim("annual_accounts", "filed_pdf:"+str(yr),
                       {"year":yr,"official_pdf_url":f"{FIN}/aarsregnskap/kopi/{org}/{yr}"},
-                      ev, "$.years[*]", str(yr))
+                      ev, f"{prefix}[{original_index}]", str(yr))
             out["availability"]["annual_accounts"] = "available"
 
     def _crawl_site(self, org, homepage, get, out, claim):
         from .siteintel import crawl
         crawl(self, org, homepage, get, out, claim)
+        candidate = next((e.get("redirect_candidate") for e in reversed(out["errors"])
+                          if e.get("source") == "website" and e.get("redirect_candidate")), None)
+        if candidate and out["website_identity"] != "exact_org_number_visible":
+            # No cross-origin request is followed by the transport. Retry a www
+            # alias as a separate candidate, with its own robots and exact proof.
+            old, new = urllib.parse.urlsplit(homepage), urllib.parse.urlsplit(candidate)
+            if (new.scheme == "https" and not new.username and not new.password and new.port in (None, 443)
+                    and new.hostname != old.hostname
+                    and new.hostname.removeprefix("www.") == old.hostname.removeprefix("www.")):
+                out["site_alias_candidate"] = candidate
+                crawl(self, org, candidate, get, out, claim)
 
 
 class Store:
     """SQLite with immutable source content, latest observed values, historical revisions."""
     def __init__(self, file: Path):
         file.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(file)
+        self.db = sqlite3.connect(file, timeout=0.5)
+        try:
+            self._initialize()
+        except Exception:
+            self.db.close()
+            raise
+
+    def _initialize(self):
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript("""
           CREATE TABLE IF NOT EXISTS snapshots(id TEXT PRIMARY KEY, organization_number TEXT, url TEXT,
@@ -710,19 +798,30 @@ class Store:
         self.db.commit()
 
     def commit(self, out: dict, raw: list[tuple[str, bytes]]) -> list[dict]:
+        try:
+            changes = self._commit(out, raw)
+            self.db.commit()
+            return changes
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def _commit(self, out: dict, raw: list[tuple[str, bytes]]) -> list[dict]:
         org = out["organization_number"]
         now = out["refresh"]["checked_at"]
         if out.get("legal_erasure"):
             # Do not retain legally removed entity details, including older snapshots.
             for table in ("snapshots", "claims", "change_log"):
                 self.db.execute(f"DELETE FROM {table} WHERE organization_number=?", (org,))
-            self.db.commit()
             out["refresh"]["prior_evidence_preserved"] = False
             out["refresh"]["changes"] = [{"change_type": "legal_erasure", "field": "all", "key": "legal_removed"}]
             return out["refresh"]["changes"]
         for ev in out["source_snapshots"]:
             raw_body = next((b for sid, b in raw if sid == ev["snapshot_id"]), None)
             if raw_body is not None:
+                existing = self.db.execute("SELECT content FROM snapshots WHERE id=?", (ev["snapshot_id"],)).fetchone()
+                if existing and digest(existing[0]) != digest(raw_body):
+                    raise ValueError("Stored immutable source snapshot was altered")
                 self.db.execute("INSERT OR IGNORE INTO snapshots VALUES (?,?,?,?,?,?)",
                                 (ev["snapshot_id"], org, ev["url"], ev["content_sha256"], ev["retrieved_at"], raw_body))
         # Only deactivate previously published groups when that specific family was successfully observed.
@@ -761,9 +860,15 @@ class Store:
         for c in changes:
             self.db.execute("INSERT INTO change_log(organization_number,checked_at,change_type,field,claim_key,previous_json,current_json,previous_snapshot,current_snapshot) VALUES(?,?,?,?,?,?,?,?,?)",
                             (org, now, c["change_type"], c["field"], c["key"], normalized(c["previous"]), normalized(c["current"]), c["previous_snapshot"], c["current_snapshot"]))
-        self.db.commit()
         out["refresh"]["changes"] = changes
         out["refresh"]["prior_evidence_preserved"] = True
+        out["refresh"]["persistence_state"] = "committed"
+        out["last_known_claims"] = [
+            {"field": field, "key": key, "value": json.loads(value), "snapshot_id": sid,
+             "last_seen": last_seen, "state": "historical_not_checked_this_run"}
+            for field, key, value, sid, last_seen in self.db.execute(
+                "SELECT field,claim_key,value_json,snapshot_id,last_seen FROM claims WHERE organization_number=? AND active=1", (org,))
+            if (field, key, value) not in current]
         return changes
 
     def close(self):
@@ -775,18 +880,56 @@ def run_batch(inputs: list[str], fetcher: Fetcher, dbfile: Path, output: Path, w
               fetch_subunits: bool = False, batch_registry: bool = True,
               wikidata: bool = False, site_pages: int = 4,
               filing_years: bool = False, fair_share: bool = True,
-              registry_snapshot: Path | None = None) -> dict:
+              registry_snapshot: Path | None = None, checkpoint: Path | None = None,
+              run_id: str | None = None, fetch_groups: bool = False) -> dict:
     """One terminal row for every input, in the original order. Store writes serialized."""
     output.parent.mkdir(parents=True, exist_ok=True)
     from .contract import finalize
+    from .runtime import failure_record, atomic_text
     start = time.monotonic()
-    store = Store(dbfile)
-    run_id = "fjordtrace-" + utcnow().replace(":", "").replace("+", "-")
+    run_id = run_id or "fjordtrace-" + utcnow().replace(":", "").replace("+", "-")
     run_started = utcnow()
+    try:
+        store = Store(dbfile)
+    except (OSError, sqlite3.Error) as exc:
+        rows = [failure_record(org, "storage", type(exc).__name__, run_id, run_started) for org in inputs]
+        atomic_text(output, "".join(normalized(row) + "\n" for row in rows))
+        if checkpoint:
+            atomic_text(checkpoint, "".join(normalized(row) + "\n" for row in rows))
+        return {"input_count": len(inputs), "output_count": len(rows), "published_claims": 0,
+                "outbound_requests": 0, "mode": "offline-fixture" if fetcher.fixtures else "live",
+                "status_counts": {s: len(rows) if s == "failed" else 0 for s in STATES},
+                "elapsed_seconds": round(time.monotonic() - start, 3), "storage_error": type(exc).__name__}
+    checkpoint_stream = None
+    if checkpoint:
+        checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        checkpoint_stream = checkpoint.open("w", encoding="utf-8", newline="\n")
+    def persist(org, record, raw):
+        try:
+            # Validate/serialize before mutating history. Failed projection must not
+            # deactivate previously verified claims.
+            from .provenance import bind
+            bind(record, raw)
+            finalize(record, run_id, run_started, utcnow())
+            normalized(record)
+            store.commit(record, raw)
+            record["changes"] = record["refresh"]["changes"]
+            record["synthesis"]["what_changed"] = {"change_count": len(record["changes"]), "changes": record["changes"]}
+        except Exception as exc:
+            record = failure_record(org, "storage_or_contract", type(exc).__name__, run_id, run_started)
+            raw = []
+        if checkpoint_stream:
+            checkpoint_stream.write(normalized(record) + "\n")
+            checkpoint_stream.flush()
+            os.fsync(checkpoint_stream.fileno())
+        results[org] = (record, raw)
     cache_result = None
     if registry_snapshot is not None and fetcher.fixtures is None:
         from .registry_cache import load_official_snapshot
-        cache_result = load_official_snapshot(registry_snapshot, inputs, fetcher.prefetched)
+        try:
+            cache_result = load_official_snapshot(registry_snapshot, inputs, fetcher.prefetched)
+        except (OSError, ValueError) as exc:
+            cache_result = {"error": type(exc).__name__, "fallback": "live_registry"}
     if batch_registry:
         prefetch_registry(fetcher, inputs)
     fetcher.budget.reserve_core(sum(valid_org(org) and org not in fetcher.prefetched
@@ -797,9 +940,9 @@ def run_batch(inputs: list[str], fetcher: Fetcher, dbfile: Path, output: Path, w
         extra = max(0, fetcher.budget.max_requests - fetcher.budget.count - fetcher.budget.unfetched_core)
         active = {"roles":fetch_roles, "finance":fetch_financials,
                   "subunits":fetch_subunits, "site":crawl_web,
-                  "filing_years":filing_years, "wikidata_batch":wikidata}
+                  "filing_years":filing_years, "wikidata_batch":wikidata, "group": fetch_groups}
         weights = {"roles": 4, "finance": 3, "subunits": 1,
-                   "site": 6, "filing_years": 1, "wikidata_batch": 1}
+                   "site": 6, "filing_years": 1, "wikidata_batch": 1, "group": 1}
         total = sum(weights[k] for k,v in active.items() if v)
         if total:
             fetcher.budget.set_family_caps({k: int(extra*weights[k]/total) + 1 for k,v in active.items() if v})
@@ -810,7 +953,7 @@ def run_batch(inputs: list[str], fetcher: Fetcher, dbfile: Path, output: Path, w
     results: dict[str, tuple[dict, list[tuple[str, bytes]]]] = {}
     agent = Agent(fetcher, crawl_web=crawl_web, fetch_roles=fetch_roles,
                   fetch_financials=fetch_financials, fetch_subunits=fetch_subunits,
-                  site_pages=site_pages, filing_years=filing_years)
+                  site_pages=site_pages, filing_years=filing_years, fetch_groups=fetch_groups)
     def measured(org):
         t0 = time.monotonic()
         out, raw = agent.research(org)
@@ -821,25 +964,25 @@ def run_batch(inputs: list[str], fetcher: Fetcher, dbfile: Path, output: Path, w
         # Limit submitted jobs to input count; futures are keyed by number to avoid redundant network traffic.
         for number in dict.fromkeys(inputs):
             unique[number] = pool.submit(measured, number)
-        done, pending = concurrent.futures.wait(list(unique.values()), timeout=max(0, fetcher.budget.remaining() - 2))
-        for org, fut in unique.items():
-            if fut in done:
+        by_future = {future: org for org, future in unique.items()}
+        try:
+            for fut in concurrent.futures.as_completed(by_future, timeout=max(0, fetcher.budget.remaining() - 8)):
+                org = by_future[fut]
                 try:
-                    results[org] = fut.result()
+                    record, raw = fut.result()
                 except Exception as e:
-                    record = company_envelope(org)
-                    record["status"] = "failed"
-                    record["errors"].append({"source": "agent", "state": "failed", "message": type(e).__name__})
-                    results[org] = (record, [])
-            else:
+                    record, raw = failure_record(org, "agent", type(e).__name__, run_id, run_started), []
+                persist(org, record, raw)
+        except concurrent.futures.TimeoutError:
+            pass
+        for org, fut in unique.items():
+            if org not in results:
                 fut.cancel()
-                fallback = company_envelope(org)
-                fallback["status"] = "failed"
-                fallback["availability"] = dict.fromkeys(FAMILIES, "failed")
-                fallback["errors"].append({"source": "runtime", "state": "failed", "message": "Global time budget expired"})
-                results[org] = (fallback, [])
+                persist(org, failure_record(org, "runtime", "Global time budget expired", run_id, run_started), [])
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
+        if checkpoint_stream:
+            checkpoint_stream.close()
     stats = {"input_count": len(inputs), "output_count": 0, "unique_companies": len(unique), "status_counts": {s: 0 for s in STATES},
              "outbound_requests": fetcher.budget.count, "elapsed_seconds": 0, "external_api_cost_usd": 0.0,
              "mode": "offline-fixture" if fetcher.fixtures else "live", "note": "No competition accuracy/recall score inferred",
@@ -849,16 +992,23 @@ def run_batch(inputs: list[str], fetcher: Fetcher, dbfile: Path, output: Path, w
              "optional_sources_skipped_budget": fetcher.budget.skipped_extras,
              "family_request_counts": dict(fetcher.budget.family_counts),
              "family_request_caps": dict(fetcher.budget.family_caps)}
-    with output.open("w", encoding="utf-8") as stream:
-        for org in inputs:
-            record, raw = results[org]
-            # The result on duplicate input gets a fresh no-op refresh, but one output row per input.
-            store.commit(record, raw)
-            finalize(record, run_id, run_started, utcnow())
-            stream.write(normalized(record) + "\n")
-            stats["output_count"] += 1
-            stats["status_counts"][record["status"]] += 1
+    rows = []
+    seen = set()
+    for org in inputs:
+        record = copy.deepcopy(results[org][0])
+        if org in seen:
+            record["refresh"]["changes"] = []
+            record["changes"] = []
+            if "synthesis" in record:
+                record["synthesis"]["what_changed"] = {"change_count": 0, "changes": []}
+        seen.add(org)
+        rows.append(normalized(record) + "\n")
+        stats["output_count"] += 1
+        stats["status_counts"][record["status"]] += 1
+    atomic_text(output, "".join(rows))
     store.close()
+    stats["request_trace"] = fetcher.request_log
+    stats["bytes_received"] = sum(item["bytes"] for item in fetcher.request_log)
     stats["elapsed_seconds"] = round(time.monotonic() - start, 3)
     ms = sorted(rec.get("runtime_ms", 0) for rec, _ in results.values())
     if ms:

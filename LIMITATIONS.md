@@ -1,5 +1,23 @@
 # Known blockers and falsifiable claims
 
+## v0.4 status supersedes the historical baseline below
+
+Networking is available on the Windows validation runner. A real seeded
+100-company sample has completed with 100 outputs, 100 financial profiles,
+2,475 numeric claims, and zero evidence/structural errors. The untouched
+downloaded Builderr starter validator passes. This is local compatibility, not
+official certification or a score. See RELEASE_VALIDATION.md for final results.
+
+The decisive remaining gaps are independent human gold review, verified
+jobs/news/site recall, validated scanned-PDF extraction, final source-specific
+rights/privacy review, official cutoff/resource semantics, a remote repository
+and an authorized submission with a reachable operator contact. Five inspected
+annual-account PDFs lacked extractable text; no OCR figures were published.
+
+The 100-company run has zero verified sites/jobs/news. No claim of winning,
+qualification, independently measured precision or strong external recall is
+warranted. The historical v0.3 findings below remain preserved for comparison.
+
 ## What was demonstrated
 
 - Offline synthetic 100-company output count and claim/evidence referential integrity.

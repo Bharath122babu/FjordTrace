@@ -1,0 +1,6 @@
+{
+  "seed": 20261013,
+  "method": "uniform random.sample without replacement; disjoint 100 smoke and 1100 scale",
+  "universe_count": 411160,
+  "universe_sha256": "b82d6a3e7231d1759a958c282bc4366b80ec2fab8095053d8ed7fa9cd01bc838"
+}

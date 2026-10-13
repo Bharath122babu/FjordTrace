@@ -1,5 +1,11 @@
 # Testing methodology and score honesty
 
+**Current v0.4 evidence:** 40 tests pass, both real 100- and 1,100-company
+batches completed and passed the downloaded starter validator plus exact source
+cell/hash auditing. A frozen live-snapshot replay is idempotent. Read
+RELEASE_VALIDATION.md and evaluation/reports/ for measured details. The historical
+v0.3 build-container results below are preserved as the baseline.
+
 ## Tests actually executed in this container
 
 - `python -m compileall -q fjordtrace tests`

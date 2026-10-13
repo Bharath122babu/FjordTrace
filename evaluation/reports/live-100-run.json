@@ -1,0 +1,49 @@
+{
+  "input_count": 100,
+  "output_count": 100,
+  "unique_companies": 100,
+  "status_counts": {
+    "available": 100,
+    "not_available": 0,
+    "blocked": 0,
+    "not_applicable": 0,
+    "ambiguous": 0,
+    "failed": 0
+  },
+  "outbound_requests": 266,
+  "elapsed_seconds": 92.328,
+  "external_api_cost_usd": 0.0,
+  "mode": "live",
+  "note": "No competition accuracy/recall score inferred",
+  "registry_prefetched": 100,
+  "registry_batch_error": null,
+  "registry_snapshot": null,
+  "wikidata_website_candidates": 0,
+  "optional_sources_skipped_budget": 53,
+  "family_request_counts": {
+    "entity_batch": 1,
+    "wikidata_batch": 2,
+    "roles": 100,
+    "subunits": 47,
+    "finance": 100,
+    "site": 16
+  },
+  "family_request_caps": {
+    "roles": 187,
+    "finance": 140,
+    "subunits": 47,
+    "site": 280,
+    "wikidata_batch": 47
+  },
+  "bytes_received": 1351862,
+  "p50_company_ms": 8563.0,
+  "p95_company_ms": 16609.0,
+  "published_claims": 3753,
+  "profiles_with_verified_identity": 100,
+  "refresh_change_count": 3753,
+  "error_count": 63,
+  "supervisor_terminated_worker": false,
+  "worker_exit_code": 0,
+  "recovered_fallback_rows": 0,
+  "artifact_errors": []
+}

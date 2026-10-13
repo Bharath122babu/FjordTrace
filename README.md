@@ -1,4 +1,27 @@
-# FjordTrace 0.3 — evidence-graph company intelligence
+# FjordTrace 0.4 — evidence-graph company intelligence
+
+## Current engineering validation
+
+The v0.3 baseline has been reproduced and tested against real Norwegian
+companies. Start with [RELEASE_VALIDATION.md](RELEASE_VALIDATION.md) for measured
+results, reproduction commands and remaining competition gates. This release
+does not claim official qualification or independently measured precision/recall.
+
+The CLI supervises a separate worker process, atomically publishes results,
+recovers durable checkpoints at the deadline, and suppresses undurable claims
+after database/finalization failures. Financials use the live `/regnskap/{orgnr}`
+endpoint and distinguish legal-company accounts from consolidated group accounts.
+Exact JSON locators, raw batch-response provenance, evidence tampering checks,
+and explicit historical claims strengthen the evidence trail.
+
+Optional `--groups` records official parent/subsidiary edges. `--bulk` is an alias
+for `--registry-snapshot`; frozen CSV(.gz) requires acquisition metadata.
+`--organisations`, `--expected-count` and `--run-id` support evaluator integration.
+The downloaded starter validator is used without modification by
+`scripts/check_starter_contract.py`.
+
+The text below describes the original v0.3 design. Current release validation
+and limitations take precedence over historical test counts and networking gaps.
 
 **Competition-oriented prototype | independently audited offline | NOT an officially qualified or winning entry**
 

@@ -1,0 +1,37 @@
+{
+  "parser": "pypdf 6.10.0",
+  "automatic_numeric_claims": 0,
+  "decision": "Do not add OCR publication without independent layout/period/unit validation",
+  "documents": [
+    {
+      "local_path": "evaluation\\reference\\accounts.pdf",
+      "sha256": "a7ee98feef6af8ee7521eb830e834f314b78aa4b6c6f08dead1026dfeae96a76",
+      "numeric_extraction": "abstained",
+      "reason": "pypdf layout and plain-text extraction yielded no text on inspected pages"
+    },
+    {
+      "local_path": "evaluation\\reference\\933345084-2025.pdf",
+      "sha256": "90c859dfec8bc9b5f84c4fe15c976f92898082c5c8797541cdc5c558f3de0c2a",
+      "numeric_extraction": "abstained",
+      "reason": "pypdf layout and plain-text extraction yielded no text on inspected pages"
+    },
+    {
+      "local_path": "evaluation\\reference\\919904798-2025.pdf",
+      "sha256": "18070cf2ca4a286aee8b6bc846e5efd596dc70d1923624f703d08e0c4353d50b",
+      "numeric_extraction": "abstained",
+      "reason": "pypdf layout and plain-text extraction yielded no text on inspected pages"
+    },
+    {
+      "local_path": "evaluation\\reference\\966561874-2025.pdf",
+      "sha256": "1fbc35e0886f259a7d48a4efb166ff2d927b74b6b75e393316d42e4f41b4e704",
+      "numeric_extraction": "abstained",
+      "reason": "pypdf layout and plain-text extraction yielded no text on inspected pages"
+    },
+    {
+      "local_path": "evaluation\\reference\\991478418-2025.pdf",
+      "sha256": "ec29914b1a8b98c27e9c48afb14e76763482226a920f61007cc3e635219f738f",
+      "numeric_extraction": "abstained",
+      "reason": "pypdf layout and plain-text extraction yielded no text on inspected pages"
+    }
+  ]
+}

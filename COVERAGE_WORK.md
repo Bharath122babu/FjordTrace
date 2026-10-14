@@ -135,6 +135,15 @@ from this corrected run.
 
 ## Unresolved qualification gates
 
+Source checkpoint `31523799098f232ae9052d19390367d440b1c536` was cloned into a new
+folder, installed with `python -m pip install .` in an empty Python 3.12.10 virtual
+environment, and passed all 67 tests plus the 100-company synthetic verification.
+The installed wheel was also imported from its `site-packages` outside the clone.
+See [the clean-clone receipt](evaluation/reports/v05-clean-clone.json).
+The local engineering checkpoint archive is named
+`release/FjordTrace-3152379-Engineering-Checkpoint.zip`; this is a development
+checkpoint with package version 0.4.0, not a promoted competition release.
+
 - Independent review of disjoint financial, employer, website, role and news facts.
 - Measured external discovery recall against an independent opportunity set.
 - Frozen official cutoff, source policies and actual evaluator resource settings.

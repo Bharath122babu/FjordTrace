@@ -1,0 +1,19 @@
+{
+  "source_commit": "31523799098f232ae9052d19390367d440b1c536",
+  "clean_clone": true,
+  "empty_venv": true,
+  "install_command": "python -m pip install .",
+  "verification_command": "python scripts/verify_release.py",
+  "verification_passed": true,
+  "unit_tests": 67,
+  "synthetic_profiles": 100,
+  "synthetic_claims": 1600,
+  "evidence_integrity_errors": 0,
+  "python_version": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "installed_package_path": "C:\\Users\\ASUS\\Downloads\\FjordTrace-v0.3-Engineering-Release\\FjordTrace-v0.3\\release\\clone-v05-3152379\\.venv\\Lib\\site-packages\\fjordtrace\\__init__.py",
+  "recorded_at": "2026-10-14T21:56:01.978746+00:00",
+  "official_score": null,
+  "checkpoint_archive_sha256": "cfd3e9da0c803aeda8097cb585619f8f15b963c3c561cabcdd66c26866437238",
+  "checkpoint_archive_bytes": 636394,
+  "archive_crc_passed": true
+}

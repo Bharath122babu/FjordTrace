@@ -1,0 +1,33 @@
+{
+  "starter_validator_source_sha256": "645e4df1e079102c526322a33eb4549b1febf9855e601c2ab7a640077bfe9654",
+  "starter_validation": {
+    "passed": true,
+    "checks": {
+      "exact_expected_count": true,
+      "unique_organisation_numbers": true,
+      "all_entity_states_terminal": true,
+      "all_module_states_terminal": true,
+      "zero_silent_drops": true
+    },
+    "invalid_states": []
+  },
+  "fjordtrace_audit": {
+    "valid": true,
+    "input_count": 1100,
+    "output_count": 1100,
+    "findings": {
+      "published_claims": 9057,
+      "resolved_json_locators": 9057,
+      "profiles_with_verified_legal_identity": 1100,
+      "profiles_with_jobs": 1,
+      "profiles_with_activity": 0,
+      "profiles_with_verified_site": 0,
+      "profiles_with_financials": 0,
+      "errors_reported": 0
+    },
+    "audit_errors": [],
+    "audit_error_count": 0,
+    "important_note": "This is a structural/evidence integrity audit, NOT an accuracy, recall, permission or official Builderr score."
+  },
+  "limitation": "Published local validator, not a private official run, factual precision review or score."
+}

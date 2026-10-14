@@ -611,9 +611,10 @@ class Agent:
             u = urllib.parse.urlsplit(domain)
             if u.scheme == "https" and u.hostname and u.port in (None, 443) and not u.username and not u.password:
                 if website_candidate and not entity.get("hjemmeside"):
-                    result["website_identity"] = ("domain_hypothesis_unverified_candidate"
-                        if website_candidate.get('discovery_method') == 'legal_name_domain_hypothesis'
-                        else "wikidata_unverified_candidate")
+                    result["website_identity"] = {
+                        'legal_name_domain_hypothesis':'domain_hypothesis_unverified_candidate',
+                        'nav_exact_employer_homepage_candidate':'nav_employer_unverified_candidate'
+                    }.get(website_candidate.get('discovery_method'),'wikidata_unverified_candidate')
                     result["availability"]["website"] = "ambiguous"
                 else:
                     result["website"] = domain
@@ -962,7 +963,7 @@ def run_batch(inputs: list[str], fetcher: Fetcher, dbfile: Path, output: Path, w
               filing_years: bool = False, fair_share: bool = True,
               registry_snapshot: Path | None = None, checkpoint: Path | None = None,
               run_id: str | None = None, fetch_groups: bool = False, nav_jobs: bool = False,
-              bulk_roles: bool = False, domain_candidates: bool = False) -> dict:
+              bulk_roles: bool = False, domain_candidates: bool = False, nav_days: int = 7) -> dict:
     """One terminal row for every input, in the original order. Store writes serialized."""
     output.parent.mkdir(parents=True, exist_ok=True)
     from .contract import finalize
@@ -1020,7 +1021,7 @@ def run_batch(inputs: list[str], fetcher: Fetcher, dbfile: Path, output: Path, w
         prefetch_roles(fetcher, inputs, dbfile.parent / "source-archives")
     if nav_jobs and fetcher.fixtures is None:
         from .nav_jobs import prefetch_jobs
-        prefetch_jobs(fetcher, inputs)
+        prefetch_jobs(fetcher, inputs, days=nav_days)
     if wikidata and fetcher.fixtures is None:
         from .coverage import wikidata_website_candidates
         wikidata_website_candidates(fetcher, inputs)
@@ -1073,7 +1074,8 @@ def run_batch(inputs: list[str], fetcher: Fetcher, dbfile: Path, output: Path, w
              "mode": "offline-fixture" if fetcher.fixtures else "live", "note": "No competition accuracy/recall score inferred",
              "registry_prefetched": len(fetcher.prefetched), "registry_batch_error": fetcher.bulk_error,
              "registry_snapshot": cache_result,
-             "wikidata_website_candidates": len(fetcher.prefetched_site_candidates),
+             "wikidata_website_candidates": sum(c.get('discovery_method')=='wikidata_P2333_P856_candidate' for c in fetcher.prefetched_site_candidates.values()),
+             "nav_employer_website_candidates": sum(c.get('discovery_method')=='nav_exact_employer_homepage_candidate' for c in fetcher.prefetched_site_candidates.values()),
              "nav_job_feed": fetcher.nav_feed_report,
              "roles_archive": fetcher.roles_archive_report,
              "optional_sources_skipped_budget": fetcher.budget.skipped_extras,

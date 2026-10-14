@@ -27,7 +27,8 @@ def main(argv=None):
     parser.add_argument("--registry-snapshot", "--bulk", type=Path, help="Dated official BRREG JSONL(.gz), or CSV(.gz) with acquisition metadata sidecar")
     parser.add_argument("--wikidata", action="store_true", help="Wikidata exact-org website candidates (not claim evidence; requires --crawl-web)")
     parser.add_argument("--domain-candidates", action="store_true", help="Experimental single legal-name .no hypothesis when no declared site exists; requires separate exact website proof")
-    parser.add_argument("--nav-jobs", action="store_true", help="Experimental official NAV feed: bounded 30-day discovery, exact employer identifier, active vacancies only")
+    parser.add_argument("--nav-jobs", action="store_true", help="Experimental official NAV feed: bounded recent discovery, exact employer identifier, active vacancies only")
+    parser.add_argument("--nav-days",type=int,default=7,help="NAV discovery window in days (1..180, default 7); partial scans never prove absence")
     parser.add_argument("--financials", action="store_true", help="Official exact-company financial figures; validates entity, scope and reporting period")
     parser.add_argument("--crawl-web", action="store_true", help="Verified first-party research via homepage, contact, careers and news")
     parser.add_argument("--site-pages", type=int, default=4, help="Maximum topical pages per verified website (0..6)")
@@ -38,7 +39,7 @@ def main(argv=None):
     parser.add_argument("--internal-worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--checkpoint", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    if args.max_requests < 0 or args.time_budget <= 3 or args.workers < 1 or args.timeout <= 0 or not 0 <= args.site_pages <= 6:
+    if args.max_requests < 0 or args.time_budget <= 3 or args.workers < 1 or args.timeout <= 0 or not 0 <= args.site_pages <= 6 or not 1 <= args.nav_days <= 180:
         parser.error("Invalid resource budget")
     try:
         batch = read_batch(args.input)
@@ -69,7 +70,7 @@ def main(argv=None):
                        filing_years=args.filing_years, fair_share=not args.no_fair_share,
                        registry_snapshot=args.registry_snapshot, checkpoint=args.checkpoint, run_id=args.run_id,
                        fetch_groups=args.groups, nav_jobs=args.nav_jobs, bulk_roles=args.bulk_roles,
-                       domain_candidates=args.domain_candidates and args.crawl_web)
+                       domain_candidates=args.domain_candidates and args.crawl_web,nav_days=args.nav_days)
     from .runtime import atomic_text
     atomic_text(args.report, json.dumps(report, indent=2) + "\n")
     if report["output_count"] != report["input_count"]:

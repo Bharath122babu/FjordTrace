@@ -78,10 +78,13 @@ def source_evidence(response, org: str):
 def safe_feed_url(path: str, *, entry=False):
     url = urllib.parse.urljoin(BASE, path)
     p = urllib.parse.urlsplit(url)
-    prefix = "/api/v1/feedentry/" if entry else "/api/v1/feed"
+    uid = r'[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}'
+    route = r'/api/v1/feedentry/'+uid if entry else r'/api/v1/feed(?:/'+uid+r')?'
+    valid_query = not p.query or (not entry and re.fullmatch(r'pageSize=[1-9]\d{0,3}',p.query)
+                                and int(p.query.split('=')[1]) <= 2000)
     if (p.scheme != "https" or p.hostname != "pam-stilling-feed.nav.no"
         or p.username or p.password or p.port not in (None, 443)
-        or not p.path.startswith(prefix) or p.query or p.fragment):
+        or not re.fullmatch(route,p.path) or not valid_query or p.fragment):
         raise ValueError("Unexpected NAV feed URL")
     return url
 
@@ -91,19 +94,66 @@ def candidate_name(name):
     return re.sub(r"[^\w]", "", str(name).casefold())
 
 
-def prefetch_jobs(fetcher, orgs: list[str], max_requests=60, days=30):
+def candidate_index(legal_names):
+    exact, stems = set(), set()
+    for legal in legal_names:
+        exact.add(candidate_name(legal))
+        target = re.findall(r'\w+',str(legal).casefold())
+        if target and target[-1] in {'as','asa','ans','da','enk'}:
+            target = target[:-1]
+        # Preserve word boundaries and require a substantial legal-name stem.
+        if target and len(''.join(target)) >= 6:
+            stems.add(tuple(target))
+    return {'exact':exact,'stems':stems,'lengths':{len(t) for t in stems}}
+
+
+def candidate_business(name, index):
+    """Name/branch variants select details only; they cannot prove affiliation."""
+    words = re.findall(r'\w+',str(name).casefold())
+    return (''.join(words) in index['exact'] or
+            any(tuple(words[:n]) in index['stems'] for n in index['lengths'] if n <= len(words)))
+
+
+def feed_page_url(path, page_size=2000):
+    if type(page_size) is not int or not 1 <= page_size <= 2000:
+        raise ValueError('Invalid bounded NAV page size')
+    p = urllib.parse.urlsplit(safe_feed_url(path))
+    return urllib.parse.urlunsplit((p.scheme,p.netloc,p.path,'pageSize='+str(page_size),''))
+
+
+def employer_site(data):
+    employer = data.get('employer')
+    if not isinstance(employer,dict):return None
+    value = employer.get('homepage')
+    if not isinstance(value,str) or not value.strip() or len(value)>1800 or any(c.isspace() for c in value):
+        return None
+    value = value.strip()
+    if value.startswith('http://'):value = 'https://'+value[7:]
+    elif not value.startswith('https://'):value = 'https://'+value
+    try:
+        from .safe_transport import validate_url
+        p = validate_url(value)
+        return urllib.parse.urlunsplit((p.scheme,p.netloc,p.path or '/',p.query,''))
+    except ValueError:
+        return None
+
+
+def prefetch_jobs(fetcher, orgs: list[str], max_requests=60, days=7, page_size=2000):
     targets = {o for o in orgs if valid_org(o)}
     names = set()
     for org in targets:
         response = fetcher.prefetched.get(org)
         if response:
-            names.add(candidate_name(json.loads(response.body).get("navn", "")))
+            name = json.loads(response.body).get('navn')
+            if isinstance(name,str): names.add(name)
     names.discard("")
+    name_index = candidate_index(names)
     now = dt.datetime.now(dt.timezone.utc)
     since = now - dt.timedelta(days=days)
     report = {"provider": "NAV official vacancy feed", "discovery_since": since.isoformat(),
               "complete_population_scan": False, "pages": 0, "detail_requests": 0,
               "requests": 0, "active_exact_employer_jobs": 0,
+              "page_size":page_size, "feed_entries_observed":0, "unique_ads_observed":0,
               "permission": "public_token_experiment", "state": "partial"}
     fetcher.nav_feed_report = report
     stop_at = time.monotonic() + min(120.0, fetcher.budget.remaining() * .15)
@@ -114,6 +164,7 @@ def prefetch_jobs(fetcher, orgs: list[str], max_requests=60, days=30):
     def get(url, kind, headers=None):
         report["requests"] += 1
         return fetcher.get(url, "_nav_feed", kind, **({"headers": headers} if headers else {}))
+    subunit_cache, websites = {}, {}
     try:
         token = os.environ.get("NAV_FEED_TOKEN")
         if token:
@@ -127,10 +178,10 @@ def prefetch_jobs(fetcher, orgs: list[str], max_requests=60, days=30):
         if "\n" in token or "\r" in token:
             raise ValueError("Invalid token")
         auth = {"Authorization": "Bearer " + token}
-        url = BASE + "/api/v1/feed"
+        url = feed_page_url(BASE + "/api/v1/feed",page_size)
         latest, visited = {}, set()
-        detail_reserve = min(8, max(1, limit // 3))
-        index_stop = stop_at - min(20.0, max(0.0, (stop_at-time.monotonic()) * .30))
+        detail_reserve = min(16, max(1, limit // 3))
+        index_stop = stop_at - min(40.0, max(0.0, (stop_at-time.monotonic()) * .40))
         while url and report["requests"] < limit - detail_reserve and time.monotonic() < index_stop:
             if url in visited:
                 raise ValueError("NAV feed pagination cycle")
@@ -140,6 +191,7 @@ def prefetch_jobs(fetcher, orgs: list[str], max_requests=60, days=30):
             page = json.loads(response.body)
             report["pages"] += 1
             for item in page.get("items", []):
+                report['feed_entries_observed'] += 1
                 header = item.get("_feed_entry", {})
                 uid = header.get("uuid")
                 when = instant(item.get("date_modified"))
@@ -148,11 +200,12 @@ def prefetch_jobs(fetcher, orgs: list[str], max_requests=60, days=30):
                 if uid not in latest or when >= latest[uid][0]:
                     latest[uid] = (when, item)
             next_url = page.get("next_url")
-            url = safe_feed_url(next_url) if next_url else None
+            url = feed_page_url(next_url,page_size) if next_url else None
         report["reached_feed_end"] = url is None
+        report['unique_ads_observed'] = len(latest)
         for _, item in sorted(latest.values(), key=lambda row: row[0], reverse=True):
             header = item.get("_feed_entry", {})
-            if header.get("status") != "ACTIVE" or candidate_name(header.get("businessName", "")) not in names:
+            if header.get("status") != "ACTIVE" or not candidate_business(header.get("businessName", ""),name_index):
                 continue
             if report["requests"] >= limit or time.monotonic() >= stop_at:
                 break
@@ -166,7 +219,10 @@ def prefetch_jobs(fetcher, orgs: list[str], max_requests=60, days=30):
             parent, link = org, None
             if org not in targets and valid_org(org) and report["requests"] < limit:
                 try:
-                    link = get(REG + "/underenheter/" + org, "nav_subunit_identity")
+                    link = subunit_cache.get(org)
+                    if link is None:
+                        link = get(REG + "/underenheter/" + org, "nav_subunit_identity")
+                        subunit_cache[org] = link
                     unit = json.loads(link.body)
                     if str(unit.get("organisasjonsnummer")) == org:
                         parent = str(unit.get("overordnetEnhet", ""))
@@ -178,7 +234,17 @@ def prefetch_jobs(fetcher, orgs: list[str], max_requests=60, days=30):
                 if link:
                     fetcher.prefetched_job_links[obj["uuid"]] = link
                 report["active_exact_employer_jobs"] += 1
+                website = employer_site(payload(obj))
+                if website:
+                    websites.setdefault(parent,{})[website] = {
+                        'url':website,'retrieved_at':response.retrieved_at,'discovery_url':response.url,
+                        'discovery_method':'nav_exact_employer_homepage_candidate',
+                        'employer_orgnr':org,'legal_orgnr':parent,'publication_evidence':False}
     except (NetworkError, ValueError, KeyError, TypeError, UnicodeError) as exc:
         # Never include headers, token-bearing exception text, or personal contacts.
         report["state"] = "partial_source_error"
         report["error_class"] = type(exc).__name__
+    for org, candidates in websites.items():
+        if len(candidates)==1 and org not in fetcher.prefetched_site_candidates:
+            fetcher.prefetched_site_candidates[org] = next(iter(candidates.values()))
+    report['employer_website_candidates'] = sum(len(c)==1 for c in websites.values())

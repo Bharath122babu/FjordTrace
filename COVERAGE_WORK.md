@@ -32,7 +32,7 @@ vacancy feed and a rotating public token for experiments. A registered consumer
 token may be supplied through `NAV_FEED_TOKEN` for an authorized deployment;
 tokens and authorization headers are never stored in claim artifacts or logs.
 
-`--nav-jobs` performs a bounded recent 30-day feed discovery scan, uses legal names
+`--nav-jobs` performs a bounded recent feed discovery scan, uses legal names
 only to select details to fetch, and publishes only active, unexpired vacancies
 whose detailed employer organisation number matches the input exactly, or whose
 exact registered workplace is linked to the legal input by a fetched BRREG subunit
@@ -40,6 +40,41 @@ record. Both identifiers and both evidence sources are retained. Vacancies
 do not need website proof when official employer identity supports them. Dates,
 title, status and employer are audited against the immutable detailed source.
 The public token does not establish final competition authorization.
+
+The initial window was 30 days. Two isolated 1,100-company experiments on 15
+October then compared a 30-day window with a recent seven-day window. Both read
+fresh official registry records and both passed the public starter validator and
+source-integrity audit. They do not compare full-profile coverage or accuracy.
+
+| NAV experiment | 30 days | 7 days |
+|---|---:|---:|
+| Observed feed update entries | 30,000 | 12,635 |
+| Observed distinct ad identifiers | 12,927 | 6,222 |
+| Index pages (2,000-entry request) | 15 | 8 |
+| NAV preparation requests | 20 | 11 |
+| Reached feed end for requested window | No | Yes |
+| Publishable jobs in random sample | 0 | 1 |
+| Whole isolated batch runtime, seconds | 140.516 | 97.938 |
+
+The seven-day result contains one exact, officially linked subunit employer, not
+a name-based company match. Thirty-day candidates included two now-inactive ads.
+The default is now seven days; `--nav-days 30` reproduces the wider discovery
+window. Even reaching the recent feed end does not prove that older active jobs
+or ads outside NAV's shared feed are absent.
+
+NAV's [controller implementation](https://github.com/navikt/pam-stilling-feed/blob/e9d3f323323a6b7fbe87d58f53bb8ec6ff6a88a6/src/main/kotlin/no/nav/pam/stilling/feed/FeedController.kt)
+supports larger pages. We request only 2,000 entries under the existing response
+size cap. The URL allowlist accepts only that bounded page-size option, and never
+queries on detailed ad URLs. New counters distinguish updates from distinct ads.
+Legal-name/branch variants still only select details to fetch; exact detailed
+employer and official parent proof remain mandatory. Repeated ads at the same
+workplace reuse the fetched official parent record within the batch.
+
+An employer homepage from a publishable NAV job is now an unverified candidate;
+it never becomes a registry-declared website claim. Multiple differing employer
+homepages cause abstention from that discovery route. Normal robots and exact
+visible legal-company number proof still precede any site facts. All 72 tests
+passed after these changes. Full integrated coverage remains to be measured.
 
 Discovery is incomplete: older active ads, unmatched brands, unresolved subunit
 employers and ads outside the shared NAV feed are missed. Missing results are marked blocked

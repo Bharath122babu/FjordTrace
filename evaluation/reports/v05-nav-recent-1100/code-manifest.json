@@ -1,0 +1,20 @@
+{
+  "fjordtrace\\audit.py": "63757a3991174f15138c4768667f9ccd5bc9e9fb7d4fdcd6321f7eec99aa5443",
+  "fjordtrace\\benchmark.py": "0dd032cf528b0ae6b8ce475085e5d5b3ba073401a0762c76b2eb33a90f970cf7",
+  "fjordtrace\\brief.py": "739b0e9355c46b6727cf09d8e96c3f1ad9d328b0a4b7de0d8d681122e2bd4190",
+  "fjordtrace\\cli.py": "55560d1260fe1d570ca6b081a4b70c98fe58c3b1f09fcb6a5a4958019a66d361",
+  "fjordtrace\\contract.py": "6e0e0b5a0ac45135ff1747b130da32ea89fafdd6c681568b6b4d1aa7c2e33c50",
+  "fjordtrace\\core.py": "bf723abe1bf56ed150413594696edc1de6ba07507f0805ca10525be76eee285d",
+  "fjordtrace\\coverage.py": "549e805b7451f08fa43e874f24861ddcd8d11503fc2f06cd1e259ef609d4ced0",
+  "fjordtrace\\nav_jobs.py": "3894a5f5d56425b495f67dc0b4be2f04204f9043708f426f00915e91a38491dd",
+  "fjordtrace\\provenance.py": "c61d04b29bc6f7551c1282f9639d8e8d863c52db36ca6f8fdc48bbb988b46745",
+  "fjordtrace\\registry_cache.py": "ceeccfeff766cfcae24b59b805047c752258943450d99690f29a4a880cc5b9b5",
+  "fjordtrace\\relations.py": "5c3e014190029343b1d08e48514e74703ad81272a5a63a8b840acfd1d06c0d2f",
+  "fjordtrace\\roles_archive.py": "55ebe9525635939b20dcc3d9ab2590838ea6542d4edc0268c137ecfa12171084",
+  "fjordtrace\\runtime.py": "5189eac265050352fa7332b813a10bed4bb905a283fcf60e5aae2f5855026c60",
+  "fjordtrace\\safe_transport.py": "ecdd600aa21b033fc512575ba1cd4a5dd83a021fe11255bfb24af9f6ed48bee4",
+  "fjordtrace\\siteintel.py": "0822f738b033a51b0077f147683a91969da5505e627e039204c3a039b48d13aa",
+  "fjordtrace\\viewer.py": "660fe97f6d0131addd1ef59b18e7d12f3cd12c82e7160bd78a39c6defa522577",
+  "fjordtrace\\__init__.py": "ddc3dab68a416ee527bbe1fe353c775fdcf9db7995f7fdb7568871054dbd303d",
+  "fjordtrace\\__main__.py": "84a7e4f8687d47e7fb81a80a5cea84d179c973fec45daf90f3c5d860e9f3ae69"
+}

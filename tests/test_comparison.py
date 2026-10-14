@@ -13,6 +13,18 @@ def claim(field,key,value):
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_pagination_retains_every_profile_and_claim_in_inert_templates(self):
+        rows=[{'organization_number':str(900000000+i),'legal_identity':{'name':'Company '+str(i)},
+               'claims':[claim('legal_identity','name','Company '+str(i))]} for i in range(41)]
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp);(p/'input').write_text(''.join(json.dumps(r)+'\n' for r in rows),encoding='utf-8')
+            generate(p/'input',p/'viewer');text=(p/'viewer').read_text(encoding='utf-8')
+            self.assertEqual(text.count('<template data-search='),41)
+            payload=re.search(r'<script id="comparison-data" type="application/json">(.*?)</script>',text,re.S).group(1)
+            self.assertEqual([r['org'] for r in json.loads(payload)],[r['organization_number'] for r in rows])
+            self.assertIn('Company 40',text)
+            self.assertIn('id="next-page"',text)
+
     def test_job_public_link_keeps_api_and_employer_identity_sources(self):
         c=claim('jobs','nav:job',{'title':'Supported vacancy','posted':'2026-10-14','url':'https://arbeidsplassen.nav.no/stillinger/stilling/example'})
         c['source_url']='https://pam-stilling-feed.nav.no/api/v1/feedentry/example'

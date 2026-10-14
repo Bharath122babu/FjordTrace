@@ -1,0 +1,27 @@
+{
+  "input_profiles": 1500,
+  "visible_profiles_per_page": 20,
+  "pages": 75,
+  "checks": [
+    "Next page advances to page 2",
+    "Exact company-number search gives one result",
+    "Comparison selections survive filtering",
+    "Two-company comparison renders source-linked values",
+    "No mobile horizontal overflow",
+    "No console errors observed"
+  ],
+  "initial_unpaged_failure": "Navigation and subsequent filtering timed out on the 49.8 MB unpaged report; browser was confirmed live and this was corrected with inert templates and pagination.",
+  "mobile_widths": {
+    "viewport": 375,
+    "document": 375,
+    "comparison": 321,
+    "content": 321
+  },
+  "html_bytes": 49824317,
+  "source_dataset_sha256": "0f267a2ee280ec2809d275065d601e933933eeab957979a2c0e16056f7c3cb47",
+  "screenshot_sha256": {
+    "full-1500-desktop.jpg": "977ad1a7f64d29b43e272614ff0b2f5f6e2827fdc8f79a5f4a57704aefd32063",
+    "full-1500-mobile.jpg": "dc2026b1d14bb6a27167af38b7aa34efe6c4868b95c0a06c7cf9ced0aa7e7b85"
+  },
+  "limitation": "Local browser QA; not full accessibility compliance or an official score."
+}

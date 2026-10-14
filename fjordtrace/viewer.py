@@ -21,6 +21,7 @@ footer{padding:30px;text-align:center;color:var(--muted)}
 .pick{display:inline-flex;align-items:center;gap:8px;padding:10px;cursor:pointer}.pick input{width:18px;height:18px}
 .comparison{background:white;border:1px solid var(--line);border-radius:15px;padding:16px;margin-bottom:20px}.comparison h2{margin:0}button{font:inherit;padding:9px 14px;border:1px solid #bbc4cf;background:white;border-radius:8px;cursor:pointer}button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #155eef;outline-offset:3px}
 .table-scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;table-layout:fixed}caption{text-align:left;color:var(--muted);padding:12px 0}th,td{text-align:left;vertical-align:top;padding:12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}th:first-child{width:22%}td p{margin:0 0 8px}.table-scroll:focus-visible{outline:3px solid #155eef}
+.paging{display:flex;gap:12px;align-items:center;margin:16px 0;flex-wrap:wrap}
 @media(max-width:600px){th,td{padding:8px;font-size:.85rem}.comparison{padding:10px}.pick{padding-left:0}table{min-width:0}thead tr,tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}th:first-child{width:auto}thead th:first-child,tbody th{grid-column:1/-1}tbody th{background:var(--bg)}}
 """
 
@@ -90,6 +91,7 @@ def comparison_record(record):
 
 COMPARISON_SCRIPT = """
 const profiles=JSON.parse(document.getElementById('comparison-data').textContent),chosen=new Set();
+const templates=[...document.querySelectorAll('template[data-search]')],pageSize=20;let page=0;
 const status=document.getElementById('comparison-status'),panel=document.getElementById('comparison-table');
 const fields=['Legal name','Registered industry','Registered employees','Revenue','Annual result','Assets','Recorded chief executive','Recorded chair','Verified website','Supported job records','Company-site publications'];
 function node(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;}
@@ -108,10 +110,16 @@ function updateComparison(){
  meta.append(node('span','Checked '+s.retrieved+' · '));try{const u=new URL(s.url);if(u.protocol==='https:'&&!u.username&&!u.password&&(!u.port||u.port==='443')){const a=node('a',s.label+' ↗');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';meta.append(a);}}catch{}
  meta.append(node('span',' · sha256 prefix '+s.hash));td.append(meta);});});tr.append(td);});body.append(tr);});table.append(body);panel.append(table);
 }
-document.querySelectorAll('.compare-pick').forEach(e=>e.addEventListener('change',()=>{const i=Number(e.value);if(e.checked&&chosen.size<2)chosen.add(i);else chosen.delete(i);updateComparison();}));
+function wirePicks(){document.querySelectorAll('.compare-pick').forEach(e=>e.addEventListener('change',()=>{const i=Number(e.value);if(e.checked&&chosen.size<2)chosen.add(i);else chosen.delete(i);updateComparison();}));}
 document.getElementById('clear-comparison').addEventListener('click',()=>{chosen.clear();updateComparison();});
-document.getElementById('search').addEventListener('input',function(){let q=this.value.trim().toLowerCase();let count=0;document.querySelectorAll('article[data-search]').forEach(function(a){a.hidden=!a.dataset.search.includes(q);if(!a.hidden)count++;});document.getElementById('search-status').textContent=count+' matching profiles';});
-updateComparison();
+function renderProfiles(){const q=document.getElementById('search').value.trim().toLowerCase(),matches=templates.filter(t=>t.dataset.search.includes(q));
+ const pages=Math.max(1,Math.ceil(matches.length/pageSize));page=Math.min(page,pages-1);const host=document.getElementById('profiles');host.replaceChildren();
+ matches.slice(page*pageSize,(page+1)*pageSize).forEach(t=>host.append(t.content.cloneNode(true)));wirePicks();updateComparison();
+ document.getElementById('search-status').textContent=matches.length+' matching profiles';document.getElementById('page-status').textContent='Page '+(page+1)+' of '+pages;
+ document.getElementById('previous-page').disabled=page===0;document.getElementById('next-page').disabled=page===pages-1;}
+document.getElementById('search').addEventListener('input',()=>{page=0;renderProfiles();});
+document.getElementById('previous-page').addEventListener('click',()=>{page--;renderProfiles();});
+document.getElementById('next-page').addEventListener('click',()=>{page++;renderProfiles();});renderProfiles();
 """
 
 
@@ -140,11 +148,11 @@ def generate(jsonl: Path, dest: Path):
         unknown=''.join(f'<div class="claim"><b>{h(k)}</b> {h(v)}</div>' for k,v in c.get('availability',{}).items() if v!='available')
         changes=''.join(f'<div class="claim">{h(it.get("change_type"))}: {h(it.get("field"))} / {h(it.get("key"))}</div>' for it in c.get('refresh',{}).get('changes',[]))
         search=h(title+' '+str(c.get('organization_number',''))).lower()
-        sections.append(f'''<article data-search="{search}"><div class="top"><div><h2>{h(title)}</h2><small>{h(c.get('organization_number',''))}</small></div><span class="badge {'available' if status=='available' else ''}">{h(status)}</span></div><label class="pick"><input class="compare-pick" type="checkbox" value="{len(comparison)-1}" aria-controls="comparison-table"> Compare {h(title)}</label>
+        sections.append(f'''<template data-search="{search}"><article><div class="top"><div><h2>{h(title)}</h2><small>{h(c.get('organization_number',''))}</small></div><span class="badge {'available' if status=='available' else ''}">{h(status)}</span></div><label class="pick"><input class="compare-pick" type="checkbox" value="{len(comparison)-1}" aria-controls="comparison-table"> Compare {h(title)}</label>
 <p>{h(c.get('summary',''))}</p><details><summary>Verified claims ({len(claims)})</summary>{''.join(facts) or '<p class="muted">No published claims</p>'}</details>
 <details><summary>Unknown / blocked fields</summary>{unknown or '<p class="muted">No unavailable fields</p>'}</details>
-<details><summary>Refresh changes ({len(c.get('refresh',{}).get('changes',[]))})</summary>{changes or '<p class="muted">No material change detected</p>'}</details></article>''')
+<details><summary>Refresh changes ({len(c.get('refresh',{}).get('changes',[]))})</summary>{changes or '<p class="muted">No material change detected</p>'}</details></article></template>''')
     dest.parent.mkdir(parents=True, exist_ok=True)
     payload=json.dumps(comparison,ensure_ascii=False).replace('<','\\u003c')
     dest.write_text(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FjordTrace company evidence</title><style>{STYLE}</style></head>
-<body><header><h1>FjordTrace</h1><div class="muted">Evidence-first Norwegian company profiles · {len(sections)} input results</div></header><main><label for="search">Search profiles by organisation number or name</label><input id="search" class="search" type="search" placeholder="Search companies" autocomplete="off" aria-label="Search companies"><p id="search-status" role="status">{len(sections)} matching profiles</p><section class="comparison" aria-labelledby="compare-heading"><div class="top"><h2 id="compare-heading">Compare companies</h2><button id="clear-comparison" type="button">Clear selections</button></div><p id="comparison-status" role="status"></p><div id="comparison-table" class="table-scroll" tabindex="0" role="region" aria-label="Company comparison"></div></section>{''.join(sections)}</main><footer>Verify primary sources. Missing data is not zero. Offline fixture reports are not real company research.</footer><script id="comparison-data" type="application/json">{payload}</script><script>{COMPARISON_SCRIPT}</script></body></html>''',encoding='utf-8')
+<body><header><h1>FjordTrace</h1><div class="muted">Evidence-first Norwegian company profiles · {len(sections)} input results</div></header><main><label for="search">Search profiles by organisation number or name</label><input id="search" class="search" type="search" placeholder="Search companies" autocomplete="off" aria-label="Search companies"><p id="search-status" role="status">{len(sections)} matching profiles</p><section class="comparison" aria-labelledby="compare-heading"><div class="top"><h2 id="compare-heading">Compare companies</h2><button id="clear-comparison" type="button">Clear selections</button></div><p id="comparison-status" role="status"></p><div id="comparison-table" class="table-scroll" tabindex="0" role="region" aria-label="Company comparison"></div></section><div class="paging"><button id="previous-page" type="button">Previous page</button><span id="page-status" role="status"></span><button id="next-page" type="button">Next page</button></div><div id="profiles"></div>{''.join(sections)}<noscript>Enable JavaScript to search, browse and compare this local report.</noscript></main><footer>Verify primary sources. Missing data is not zero. Offline fixture reports are not real company research.</footer><script id="comparison-data" type="application/json">{payload}</script><script>{COMPARISON_SCRIPT}</script></body></html>''',encoding='utf-8')

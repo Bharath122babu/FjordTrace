@@ -216,6 +216,50 @@ The v0.5 candidate includes these post-workload repairs and display changes;
 all 78 tests and the synthetic 100-company verification passed. The preceding
 integrated run cannot be used as live validation of these later changes.
 
+## Measured v0.5 candidate results
+
+The repaired engine at `b0895abef8ff1cf81c8c5c7c47794c940d521542` completed all
+1,500 companies in 975.109 seconds with exactly 2,000 request reservations and
+zero fallback rows. Starter validation and the 47,730-claim source-integrity audit
+passed. Paid source/model API fees remained zero. This is within the locally
+configured limits, not certification against unspecified official limits.
+
+| Same 1,500-company workload | Earlier integrated run | Repaired candidate |
+|---|---:|---:|
+| Financial profiles | 1,179 | 1,174 |
+| Registered-role profiles | 1,499 | 1,499 |
+| Verified websites | 8 | 15 |
+| Job records | 2 | 2 |
+| Company-site publications | 2 | 6 |
+| Registered-subunit claims | 49 | 290 |
+| Financial claims | 29,075 | 29,118 |
+
+The repaired allocation used the 236 previously stranded request reservations
+for subunit lookups. Website priority increased observed site/publication breadth;
+financial profile breadth fell slightly while numeric claim count rose. Live
+source times and scheduling differ. No private reference pool or independent
+semantic gold review was used, so no official score, precision or recall follows.
+
+A separate prototype for generic Article/publisher-reference extraction found
+zero additional nonduplicate publications on both retained verified-page sets.
+It was not integrated into production. Its frozen source, tests and checksums are
+retained locally under `out/v05-publication-experiment/`; probe receipts are kept
+with the experiment reports. This avoids shipping unsupported extra complexity.
+
+The generated full viewer was about 49.8 MB. Browser navigation/filtering exposed
+timeouts when all 1,500 profiles were live DOM nodes. The viewer now keeps inert
+profile templates and renders 20 matching profiles at a time, without truncating
+the dataset or source claims. Browser checks on the full retained dataset verified
+75 pages, page navigation, exact-number search, selection across filtering and
+source-linked comparison. Mobile document width matched viewport width; no console
+errors were observed. The file remains large and real low-end phone performance
+has not been measured. See `evaluation/reports/v05-ui-full/`.
+
+All 79 regression/adversarial tests and the synthetic 100-company verification
+passed after pagination. Research-engine source files are unchanged from the
+live candidate; viewer pagination was separately projected and browser-tested
+on that candidate's retained profiles.
+
 ## Unresolved qualification gates
 
 Source checkpoint `31523799098f232ae9052d19390367d440b1c536` was cloned into a new

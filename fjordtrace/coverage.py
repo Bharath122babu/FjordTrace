@@ -2,9 +2,74 @@
 from __future__ import annotations
 import json
 import urllib.parse
+import re
+import unicodedata
 from .core import Fetcher, NetworkError, REG, valid_org
 
 WD = "https://query.wikidata.org/sparql"
+
+
+def legal_name_domain_candidate(name: object) -> dict | None:
+    """One bounded .no hypothesis; never legal identity or publication evidence.
+
+    Derived only after the exact official legal record was fetched. Brand names,
+    generic words and misleading domains will fail the separate website gate.
+    """
+    if not isinstance(name, str):
+        return None
+    name = re.sub(r'\s+(?:AS|ASA|ANS|DA|ENK)$', '', name.strip(), flags=re.I)
+    name = name.casefold().replace('æ','ae').replace('ø','o').replace('å','a')
+    name = ''.join(c for c in unicodedata.normalize('NFKD',name) if not unicodedata.combining(c))
+    # Punctuation is not interpreted as URL syntax. Unsupported alphabets abstain.
+    if not re.fullmatch(r'[a-z0-9 &.\-]+',name):
+        return None
+    label = re.sub(r'[^a-z0-9]','',name)
+    if not 4 <= len(label) <= 63 or label.isdigit():
+        return None
+    return {'url':'https://'+label+'.no/', 'discovery_method':'legal_name_domain_hypothesis',
+            'publication_evidence':False}
+
+
+def source_caps(fetcher: Fetcher, orgs: list[str], extra: int, *, financials: bool,
+                roles: bool, subunits: bool, crawl_web: bool, site_pages: int,
+                filing_years: bool, groups: bool, domain_candidates: bool = False) -> dict[str, int]:
+    """Reserve broad financial coverage and bound website spend by actual demand.
+
+    This is an explicit coverage tradeoff: finance gets up to 60% of remaining
+    requests; sites up to 25%; the remainder protects other enabled sources.
+    No score or optimal family weighting is assumed.
+    """
+    targets = {o for o in orgs if valid_org(o)}
+    sites = 0
+    for org in targets:
+        response = fetcher.prefetched.get(org)
+        if response is None:
+            sites += 1  # Unknown legal record: conservatively reserve a candidate.
+            continue
+        try:
+            entity = json.loads(response.body)
+            if (entity.get("hjemmeside") or org in fetcher.prefetched_site_candidates
+                or domain_candidates and legal_name_domain_candidate(entity.get('navn'))):
+                sites += 1
+        except (ValueError, TypeError):
+            sites += 1
+    caps = {}
+    if financials:
+        caps["finance"] = min(len(targets), int(extra * .60))
+    if crawl_web:
+        caps["site"] = min(sites * (4 + site_pages), int(extra * .25))
+    remaining = max(0, extra - sum(caps.values()))
+    missing_roles = len(targets - fetcher.prefetched_roles.keys())
+    weights = {k: w for k, enabled, w in [
+        ("roles", roles and missing_roles > 0, 4), ("subunits", subunits, 1),
+        ("filing_years", filing_years, 1), ("group", groups, 1)] if enabled}
+    total = sum(weights.values())
+    if total:
+        for kind, weight in weights.items():
+            caps[kind] = min(missing_roles if kind == "roles" else len(targets), remaining * weight // total)
+    if roles and not missing_roles:
+        caps["roles"] = 0
+    return caps
 
 def wikidata_website_candidates(fetcher: Fetcher, orgs: list[str], chunk_size: int = 80) -> dict[str, dict]:
     """Exact P2333 org identifier -> P856 website; candidates require separate proof.
@@ -39,7 +104,12 @@ def wikidata_website_candidates(fetcher: Fetcher, orgs: list[str], chunk_size: i
                 if len(websites) == 1:
                     result[org] = {"url": next(iter(websites)), "retrieved_at": res.retrieved_at,
                                    "discovery_url": res.url, "discovery_method": "wikidata_P2333_P856_candidate"}
-        except (NetworkError, ValueError, TypeError):
+        except NetworkError as exc:
+            if "HTTP 429" in str(exc):
+                # Respect server backpressure; do not spend a request per chunk.
+                break
+            continue
+        except (ValueError, TypeError):
             continue
     fetcher.prefetched_site_candidates.update(result)
     return result

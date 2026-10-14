@@ -1,0 +1,55 @@
+{
+  "input_count": 1,
+  "output_count": 1,
+  "unique_companies": 1,
+  "status_counts": {
+    "available": 1,
+    "not_available": 0,
+    "blocked": 0,
+    "not_applicable": 0,
+    "ambiguous": 0,
+    "failed": 0
+  },
+  "outbound_requests": 18,
+  "elapsed_seconds": 4.438,
+  "external_api_cost_usd": 0.0,
+  "mode": "live",
+  "note": "No competition accuracy/recall score inferred",
+  "registry_prefetched": 1,
+  "registry_batch_error": null,
+  "registry_snapshot": null,
+  "wikidata_website_candidates": 0,
+  "nav_job_feed": {
+    "provider": "NAV official vacancy feed",
+    "discovery_since": "2026-10-06T16:31:46.492981+00:00",
+    "complete_population_scan": false,
+    "pages": 10,
+    "detail_requests": 2,
+    "requests": 15,
+    "active_exact_employer_jobs": 2,
+    "permission": "public_token_experiment",
+    "state": "partial",
+    "reached_feed_end": false
+  },
+  "optional_sources_skipped_budget": 0,
+  "family_request_counts": {
+    "entity_batch": 1,
+    "nav_token": 1,
+    "nav_index": 10,
+    "nav_job": 2,
+    "nav_subunit_identity": 2,
+    "roles": 1,
+    "finance": 1
+  },
+  "family_request_caps": {
+    "finance": 1,
+    "roles": 1
+  },
+  "bytes_received": 4992093,
+  "p50_company_ms": 4359.0,
+  "p95_company_ms": 4359.0,
+  "published_claims": 45,
+  "profiles_with_verified_identity": 1,
+  "refresh_change_count": 45,
+  "error_count": 0
+}

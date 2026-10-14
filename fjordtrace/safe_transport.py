@@ -67,19 +67,26 @@ class _PinnedConnection(http.client.HTTPSConnection):
 
 
 def fetch(url: str, *, timeout: float = 5.0, max_bytes: int = 850_000,
-          user_agent: str = "FjordTrace/1.0", redirects: int = 2) -> tuple[str, int, bytes, str]:
+          user_agent: str = "FjordTrace/1.0", redirects: int = 2,
+          headers: dict[str, str] | None = None, reserve_redirect=None) -> tuple[str, int, bytes, str]:
     root = validate_url(url)
+    if headers and (root.hostname != "pam-stilling-feed.nav.no" or
+                    set(headers) - {"Authorization", "If-Modified-Since"} or
+                    any("\r" in v or "\n" in v for v in headers.values())):
+        raise UnsafeDestination("Custom headers only permitted for the official NAV feed")
     origin = root.hostname
     current = url
-    for _ in range(redirects + 1):
+    for hop in range(redirects + 1):
         p = validate_url(current, host=origin)
+        if hop and reserve_redirect:
+            reserve_redirect(current)
         addresses = safe_addresses(p.hostname)
         connection = _PinnedConnection(p.hostname, addresses[0], timeout=timeout)
         try:
             path = urllib.parse.urlunsplit(("", "", p.path or "/", p.query, ""))
             connection.request("GET", path, headers={
                 "User-Agent": user_agent, "Accept": "application/json,text/html,application/xml,text/xml;q=0.8",
-                "Connection": "close", "Accept-Encoding": "identity", "Cookie": ""})
+                "Connection": "close", "Accept-Encoding": "identity", "Cookie": "", **(headers or {})})
             response = connection.getresponse()
             status = response.status
             if status in (301, 302, 303, 307, 308):

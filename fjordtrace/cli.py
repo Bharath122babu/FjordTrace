@@ -20,12 +20,15 @@ def main(argv=None):
     parser.add_argument("--timeout", type=float, default=5.0, help="Per-request timeout")
     parser.add_argument("--workers", type=int, default=12)
     parser.add_argument("--no-roles", action="store_true")
+    parser.add_argument("--bulk-roles", action="store_true", help="Stream official public roles archive once; bounded memory, immutable archive and exact company rows")
     parser.add_argument("--subunits", action="store_true", help="Fetch exact-parent registered workplaces (one optional request/company)")
     parser.add_argument("--groups", action="store_true", help="Official exact-root parent/subsidiary edges; no inferred brand ownership")
     parser.add_argument("--no-batch-registry", action="store_true", help="Disable efficient official multi-company registry requests")
     parser.add_argument("--registry-snapshot", "--bulk", type=Path, help="Dated official BRREG JSONL(.gz), or CSV(.gz) with acquisition metadata sidecar")
     parser.add_argument("--wikidata", action="store_true", help="Wikidata exact-org website candidates (not claim evidence; requires --crawl-web)")
-    parser.add_argument("--financials", action="store_true", help="Try legacy financial key-figures endpoint; validates identity and year")
+    parser.add_argument("--domain-candidates", action="store_true", help="Experimental single legal-name .no hypothesis when no declared site exists; requires separate exact website proof")
+    parser.add_argument("--nav-jobs", action="store_true", help="Experimental official NAV feed: bounded 30-day discovery, exact employer identifier, active vacancies only")
+    parser.add_argument("--financials", action="store_true", help="Official exact-company financial figures; validates entity, scope and reporting period")
     parser.add_argument("--crawl-web", action="store_true", help="Verified first-party research via homepage, contact, careers and news")
     parser.add_argument("--site-pages", type=int, default=4, help="Maximum topical pages per verified website (0..6)")
     parser.add_argument("--filing-years", action="store_true", help="Discover official annual-account PDF availability years; do not invent figures")
@@ -65,7 +68,8 @@ def main(argv=None):
                        wikidata=args.wikidata and args.crawl_web, site_pages=args.site_pages,
                        filing_years=args.filing_years, fair_share=not args.no_fair_share,
                        registry_snapshot=args.registry_snapshot, checkpoint=args.checkpoint, run_id=args.run_id,
-                       fetch_groups=args.groups)
+                       fetch_groups=args.groups, nav_jobs=args.nav_jobs, bulk_roles=args.bulk_roles,
+                       domain_candidates=args.domain_candidates and args.crawl_web)
     from .runtime import atomic_text
     atomic_text(args.report, json.dumps(report, indent=2) + "\n")
     if report["output_count"] != report["input_count"]:

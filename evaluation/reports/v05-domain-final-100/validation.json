@@ -1,0 +1,36 @@
+{
+  "starter_validator_source_sha256": "645e4df1e079102c526322a33eb4549b1febf9855e601c2ab7a640077bfe9654",
+  "starter_validation": {
+    "passed": true,
+    "checks": {
+      "exact_expected_count": true,
+      "unique_organisation_numbers": true,
+      "all_entity_states_terminal": true,
+      "all_module_states_terminal": true,
+      "zero_silent_drops": true
+    },
+    "invalid_states": []
+  },
+  "fjordtrace_audit": {
+    "valid": false,
+    "input_count": 100,
+    "output_count": 100,
+    "findings": {
+      "published_claims": 3716,
+      "resolved_json_locators": 3708,
+      "financial_claims": 2475,
+      "profiles_with_verified_legal_identity": 100,
+      "profiles_with_jobs": 0,
+      "profiles_with_activity": 0,
+      "profiles_with_verified_site": 3,
+      "profiles_with_financials": 100,
+      "errors_reported": 103
+    },
+    "audit_errors": [
+      "Row 23: duplicate snapshot identifier"
+    ],
+    "audit_error_count": 1,
+    "important_note": "This is a structural/evidence integrity audit, NOT an accuracy, recall, permission or official Builderr score."
+  },
+  "limitation": "Published local validator, not a private official run, factual precision review or score."
+}

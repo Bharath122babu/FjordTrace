@@ -1,0 +1,144 @@
+# Work toward the 65-point qualification threshold
+
+The official score remains unknown. Prior conversational numerical score and
+selection estimates were subjective guesses, not measurements or validated bounds.
+The objective is an official score above 65, not a local proxy labelled as that score.
+
+The v0.4 scale test completed, but fixed source quotas left 639 of its configured
+2,000 fetch starts unused. Only 398 financial requests were attempted, producing
+396 financial profiles. Broad numeric coverage is a concrete improvement target.
+
+The current challenger reserves up to 60% of remaining requests for financials,
+bounds site requests by candidate demand and up to 25% of the budget, and divides
+the remainder across other enabled sources. This trades leadership/subunit breadth
+for financial breadth under a tight budget; the comparison must report both gains
+and losses. It is not an asserted optimal evaluator weighting.
+
+Website changes retain exact visible organisation-number proof, increase the HTML
+cap to 2 MB to reach footers after large script blocks, inspect up to four linked
+identity pages, and follow linked news/career items within the topical page cap.
+A publisher URL on a proven company origin supports a labelled company-site
+publication; it never overrides a conflicting explicit organisation identifier.
+
+Every additional same-host redirect now reserves another request before issuing
+it, for official and pinned website transport. Accounting is a conservative bound:
+reservations that fail DNS or URL checks may not issue an HTTP request.
+Wikidata's HTTP 429 stops the batch discovery loop instead of repeated querying.
+
+## Official NAV experiment
+
+[NAV documentation](https://navikt.github.io/pam-stilling-feed/) describes its free
+vacancy feed and a rotating public token for experiments. A registered consumer
+token may be supplied through `NAV_FEED_TOKEN` for an authorized deployment;
+tokens and authorization headers are never stored in claim artifacts or logs.
+
+`--nav-jobs` performs a bounded recent 30-day feed discovery scan, uses legal names
+only to select details to fetch, and publishes only active, unexpired vacancies
+whose detailed employer organisation number matches the input exactly, or whose
+exact registered workplace is linked to the legal input by a fetched BRREG subunit
+record. Both identifiers and both evidence sources are retained. Vacancies
+do not need website proof when official employer identity supports them. Dates,
+title, status and employer are audited against the immutable detailed source.
+The public token does not establish final competition authorization.
+
+Discovery is incomplete: older active ads, unmatched brands, unresolved subunit
+employers and ads outside the shared NAV feed are missed. Missing results are marked blocked
+or partial, not evidence that no jobs exist. The scan uses at most 60 top-level
+requests and up to 15% of remaining time (capped at 120 seconds). Feed index calls
+have a 30-second ceiling within the global deadline, because five seconds failed
+in the first live experiment. Any successful claims from partial scans remain
+individually revalidated against the detailed source.
+
+[NAV terms](https://arbeidsplassen.nav.no/vilkar-api) require updating changed ads
+and removing inactive ones from published result lists. Only current active ads
+are emitted in the current job list; historical records must not be presented as
+active vacancies. The local SQLite source bodies may contain contact details.
+They require a defined retention policy and privacy review before public hosting.
+NAV's application links must be used if a future UI offers an apply action.
+No public job-board deployment is made by this experiment.
+
+The first challenger live 100 completed with zero fallback rows and passed the
+public starter validator and evidence audit. Its NAV index timed out and yielded
+no jobs. This failed experiment is retained under `out/v05-live-100/`.
+The first revised scale experiment failed the evidence audit because two companies
+shared a website snapshot identifier. Snapshot identifiers are now scoped to the
+company as well as URL/body; the corrected `v05-final-1100` passed. It found 1,097
+financial profiles but only 294 leadership profiles, a real quota tradeoff.
+
+The subsequent `v05-bulk-1100` experiment downloaded the official BRREG roles
+archive once and retained its original gzip bytes. All 1,100 requested rows were
+matched and audited against their exact archive row index and hash. Acquisition
+uses a process deadline and falls back to individual roles when unavailable.
+The archive contains personal information and is retained locally only.
+
+| Measure on identical 1,100-company inputs | v0.4 | Bulk challenger |
+|---|---:|---:|
+| Completed profiles | 1,100 | 1,100 |
+| Financial profiles | 396 | 814 |
+| Leadership profiles | 531 | 1,100 |
+| Verified websites | 9 | 10 |
+| Job records | 0 | 0 |
+| Company-site publications | 13 | 6 |
+
+The bulk experiment used 1,966 request reservations and 1,053.797 seconds. Registry
+batch discovery failed after 500 prefetched entities, requiring individual entity
+requests and reducing the remaining financial quota. This is a measured coverage
+gain with losses, not a proven recall improvement: sources were live at different
+times and no independently reviewed reference pool was supplied. All 33,428 claims
+passed structural/evidence auditing; the public starter validator also passed.
+A deliberately selected legal-parent NAV case separately produced two active jobs
+with exact official subunit affiliation. That case does not establish random recall.
+
+## Learning from public entrants
+
+See [COMPETITOR_LESSONS.md](COMPETITOR_LESSONS.md) for pinned repositories and
+source references. The published leader already has full synthesis/UX points,
+while recall is 13.82/50. This supports prioritising verified external discovery
+alongside readable output. Repository self-estimates are not official scores.
+
+An original deterministic brief now uses only available canonical facts, preserves
+financial periods/currencies/units and attaches section-specific evidence IDs.
+It adds no source claims or network calls. All 61 tests and the 100-company synthetic
+verification passed after this addition. The completed bulk live worker had loaded
+the earlier summary projection; its live result does not validate the new brief.
+
+## Optional domain discovery experiment
+
+`--domain-candidates --crawl-web` tests one bounded `.no` domain derived from the
+exact legal registry name when no registry/Wikidata site is available. Names are
+not evidence: no registry-declared URL claim is emitted for a hypothesis. Normal
+robots, public DNS/TLS, request quotas, source snapshots and the unique visible
+exact-company number gate all still apply. No search service or private key is used.
+
+On the existing random 100-company inputs, `v05-domain-100` completed 100/100 in
+84.078 seconds with 320 request reservations. All 100 financial and leadership
+profiles were retained. Three hypotheses independently passed website identity
+checks versus zero verified sites in the v0.4 run. No jobs or dated publications
+were found. Starter validation and all 3,716 claims' integrity checks passed.
+The older run used 266 requests; time/source changes prevent claiming a controlled
+accuracy or performance gain. This is a small observed discovery gain, not recall.
+
+The experiment revealed a robots-stage www-alias gap. Aliases discovered there
+now receive a separate robots request and exact identity check, as homepage
+aliases already did. The crawler never follows a cross-origin redirect implicitly.
+The following `v05-domain-final-100` rerun completed but failed the audit: two
+requested paths resolved to the same final URL/body, creating a duplicate snapshot
+entry in one profile. That failed report is retained. The collector now reuses
+identical immutable snapshots and citation metadata within a company. All 67 tests
+passed, including the new canonical-page collision regression. The corrected
+`v05-domain-verified-100` completed 100/100 in 84.140 seconds with 347 request
+reservations, three verified sites and all 100 financial/leadership profiles.
+The public starter validator and 3,716-claim source-integrity audit both passed
+with zero errors. No jobs or publications were found. This run includes the new
+brief projection and both crawler repairs. The earlier experiments remain distinct
+from this corrected run.
+
+## Unresolved qualification gates
+
+- Independent review of disjoint financial, employer, website, role and news facts.
+- Measured external discovery recall against an independent opportunity set.
+- Frozen official cutoff, source policies and actual evaluator resource settings.
+- Registered feed authorization, required operator contact and source retention.
+- Accessible remote repository and owner-authorized official evaluation/submission.
+
+The local validator establishes envelope completion, not a 65-point score.

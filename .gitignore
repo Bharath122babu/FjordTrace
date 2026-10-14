@@ -26,3 +26,6 @@ evaluation/reference/*.pdf
 evaluation/reference/*.png
 evaluation/reference/*.txt
 release/
+out/v05*/
+evaluation/reference/nav-feed-experiment.json
+evaluation/reference/competitors/

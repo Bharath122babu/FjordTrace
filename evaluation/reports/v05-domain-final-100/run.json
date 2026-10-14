@@ -1,0 +1,49 @@
+{
+  "input_count": 100,
+  "output_count": 100,
+  "unique_companies": 100,
+  "status_counts": {
+    "available": 100,
+    "not_available": 0,
+    "blocked": 0,
+    "not_applicable": 0,
+    "ambiguous": 0,
+    "failed": 0
+  },
+  "outbound_requests": 347,
+  "elapsed_seconds": 85.234,
+  "external_api_cost_usd": 0.0,
+  "mode": "live",
+  "note": "No competition accuracy/recall score inferred",
+  "registry_prefetched": 100,
+  "registry_batch_error": null,
+  "registry_snapshot": null,
+  "wikidata_website_candidates": 0,
+  "nav_job_feed": null,
+  "roles_archive": null,
+  "optional_sources_skipped_budget": 0,
+  "family_request_counts": {
+    "entity_batch": 1,
+    "roles": 100,
+    "site": 146,
+    "finance": 100
+  },
+  "family_request_caps": {
+    "finance": 100,
+    "site": 199,
+    "roles": 100
+  },
+  "bytes_received": 4377806,
+  "p50_company_ms": 6922.0,
+  "p95_company_ms": 18125.0,
+  "published_claims": 3716,
+  "profiles_with_verified_identity": 100,
+  "refresh_change_count": 3716,
+  "error_count": 103,
+  "supervisor_terminated_worker": false,
+  "worker_exit_code": 0,
+  "recovered_fallback_rows": 0,
+  "artifact_errors": [],
+  "raw_run_report_sha256": "9e7814f030b95938cfeab1ef7127df35f5404bf699c4c7938eb81dcb8e90376d",
+  "curation": "Request trace omitted; original report retained locally."
+}

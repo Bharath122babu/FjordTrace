@@ -45,6 +45,11 @@ def finalize(record: dict[str, Any], run_id: str, started_at: str, completed_at:
             raise ValueError(f"Dangling evidence reference: {eid}")
         claim["availability"] = "available"
         claim["evidence_ids"] = [eid]
+        if evidence_map[eid]["source_type"] == "official_job_feed":
+            identity_ids = claim.get("identity_evidence_ids", [])
+            if any(i not in evidence_map or evidence_map[i]["source_type"] != "official_register" for i in identity_ids):
+                raise ValueError("NAV job affiliation lacks official relationship evidence")
+            claim["evidence_ids"] = list(dict.fromkeys([eid, *identity_ids]))
         if evidence_map[eid]["source_type"] == "company_website":
             identity = next((c["snapshot_id"] for c in record.get("claims", []) if c["key"] == "verified_site_identity"), None)
             if not identity or identity not in evidence_map:
@@ -78,10 +83,14 @@ def finalize(record: dict[str, Any], run_id: str, started_at: str, completed_at:
     record["canonical_profile"] = {"schema_version": "fjordtrace-canonical-1",
                                    "organisation_number": org,
                                    **canonical, "availability": record.get("availability", {})}
+    from .brief import build_brief
+    brief = build_brief(record)
+    if brief:
+        record["summary"] = " ".join(section["text"] for section in brief)
     cited = [x["snapshot_id"] for x in record.get("claims", []) if x["field"] in ("legal_identity", "annual_accounts")]
     record["synthesis"] = {
         "schema_version": "fjordtrace-synthesis-1", "organisation_number": org,
-        "sections": [{"key": "overview", "title": "Source-backed profile",
+        "sections": brief or [{"key": "overview", "title": "Source-backed profile",
                       "text": record.get("summary", ""),
                       "evidence_ids": sorted(set(cited))}],
         "what_changed": {"change_count": len(record["changes"]), "changes": record["changes"]},

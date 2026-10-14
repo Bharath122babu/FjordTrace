@@ -1,0 +1,50 @@
+{
+  "baseline": {
+    "companies": 1100,
+    "financial_profiles": 396,
+    "leadership_profiles": 531,
+    "verified_websites": 9,
+    "job_profiles": 0,
+    "jobs": 0,
+    "activity_profiles": 4,
+    "activities": 13,
+    "financial_claims": 9758,
+    "total_claims": 21030,
+    "failed_profiles": 0
+  },
+  "challenger": {
+    "companies": 1100,
+    "financial_profiles": 1097,
+    "leadership_profiles": 292,
+    "verified_websites": 10,
+    "job_profiles": 0,
+    "jobs": 0,
+    "activity_profiles": 4,
+    "activities": 13,
+    "financial_claims": 26929,
+    "total_claims": 37249,
+    "failed_profiles": 0
+  },
+  "delta": {
+    "companies": 0,
+    "financial_profiles": 701,
+    "leadership_profiles": -239,
+    "verified_websites": 1,
+    "job_profiles": 0,
+    "jobs": 0,
+    "activity_profiles": 0,
+    "activities": 0,
+    "financial_claims": 17171,
+    "total_claims": 16219,
+    "failed_profiles": 0
+  },
+  "input_artifact_sha256": {
+    "out\\live-1100\\profiles.jsonl": "e4cfd3bd41e087217ab04561af4719beb308d679857f77b5ce06a75d508d9bc2",
+    "out\\v05-live-1100\\profiles.jsonl": "29ebe1c8a17a01c493a67cfaed36c683c0156153bb20fd499a4f7d940d019a4a"
+  },
+  "qualification_score": null,
+  "precision": null,
+  "recall": null,
+  "promotion": "NOT CERTIFIED: requires independent semantic review and official reference pool",
+  "scope": "Observed extraction coverage on the same input set. Live times differ; not a frozen-source accuracy experiment."
+}

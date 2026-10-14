@@ -34,7 +34,7 @@ def orgs_in_visible(text: str) -> set[str]:
 
 def parse_page(page: str) -> tuple[SiteParser, str]:
     parser = SiteParser()
-    parser.feed(page[:850_000])
+    parser.feed(page[:2_000_000])
     return parser, " ".join(parser.parts)
 
 
@@ -80,6 +80,20 @@ def exact_organization(obj: Any, org: str, legal_name: str) -> bool:
     if isinstance(name, str) and legal_name and re.sub(r'\s+', ' ', name.strip()).casefold() == re.sub(r'\s+', ' ', legal_name.strip()).casefold():
         return True
     return False
+
+
+def site_publisher(obj: Any, org: str, legal_name: str, source_url: str) -> bool:
+    """Corroborate a publisher on an already exact-entity verified website.
+
+    Explicit identifiers always take precedence. A publisher URL on the proven
+    origin supports only attribution as a company-site publication, not its
+    subject's ownership or the truth of promotional statements.
+    """
+    if not isinstance(obj, dict):
+        return False
+    if obj.get("identifier") or obj.get("taxID"):
+        return exact_organization(obj, org, legal_name)
+    return exact_organization(obj, org, legal_name) or same_origin(str(obj.get("url", "")), source_url)
 
 
 def valid_date(s: Any) -> str | None:
@@ -143,12 +157,13 @@ def extract_document(page: str, parser: SiteParser, org: str, legal_name: str,
             publisher = obj.get("publisher")
             target = obj.get("url") or source_url
             if not (period and isinstance(title, str) and 3 <= len(title.strip()) <= 240
-                    and exact_organization(publisher, org, legal_name) and same_origin(str(target), source_url)):
+                    and site_publisher(publisher, org, legal_name, source_url) and same_origin(str(target), source_url)):
                 continue
             key = "story:" + urllib.parse.urldefrag(str(target))[0].lower()
             if ("public_activity", key) in emitted:
                 continue
-            story = {"title": title.strip(), "published": period, "url": target}
+            story = {"title": title.strip(), "published": period, "url": target,
+                     "source_type": "verified_company_site_publication"}
             out["public_activity"].append(story)
             claim("public_activity", key, story, ev, "jsonld:NewsArticle", period)
             emitted.add(("public_activity", key))
@@ -176,7 +191,12 @@ def crawl(agent, org: str, homepage: str, get, out: dict, claim) -> None:
             if e.kind != "not_available" or str(e) != "HTTP 404":
                 for field in ("website", "jobs", "public_activity"):
                     out["availability"][field] = e.kind
-                out["errors"].append({"source": "robots", "state": e.kind, "message": "Cannot establish robots permissions"})
+                error = {"source": "robots", "state": e.kind, "message": "Cannot establish robots permissions"}
+                if getattr(e, 'redirect_candidate', None):
+                    # Discovery only: the alias needs a fresh robots request and
+                    # independent exact company identity before any publication.
+                    error['redirect_candidate'] = e.redirect_candidate
+                out["errors"].append(error)
                 return
     def can_fetch(url):
         import os
@@ -217,7 +237,7 @@ def crawl(agent, org: str, homepage: str, get, out: dict, claim) -> None:
             break
     if not proof and not multiple:
         links = link_candidates(initial[1], initial[0], homepage, seen)["identity"]
-        for url in links[:2]:
+        for url in links[:4]:
             page = open_page(url)
             if page is None:
                 continue
@@ -270,16 +290,26 @@ def crawl(agent, org: str, homepage: str, get, out: dict, claim) -> None:
     max_pages = max(0, min(6, getattr(agent, "site_pages", 4)))
     priority = ([("jobs", u) for u in plans["jobs"][:3]] +
                 [("public_activity", u) for u in plans["public_activity"][:3]])
-    for topic, url in priority[:max_pages]:
+    opened = 0
+    planned = set(u for _, u in priority)
+    while priority and opened < max_pages:
+        topic, url = priority.pop(0)
         page = open_page(url)
         if page is None:
             continue
+        opened += 1
         # If a fetched page itself displays a different exact org, it's unsafe
         # to attribute postings on that page to the parent company.
         numbers = orgs_in_visible(page[2])
         if numbers and (org not in numbers or len(numbers) > 1):
             out["errors"].append({"source": "website", "state": "ambiguous", "message": "Conflicting entity number on a first-party subpage"})
             continue
+        # A news/careers index often contains links to the actual dated items.
+        # Follow only explicitly linked same-origin pages, within the same cap.
+        discovered = link_candidates(page[1], url, homepage, seen)[topic]
+        follow = [(topic, u) for u in discovered if u not in planned]
+        planned.update(u for _, u in follow)
+        priority[:0] = follow[:2]
     for url, parser, _, ev in pages:
         numbers = orgs_in_visible(" ".join(parser.parts))
         if numbers and (org not in numbers or len(numbers) > 1):

@@ -1,8 +1,14 @@
 # FjordTrace publication policy v0.3
 
+Official NAV vacancies may be attributed without website proof when their employer
+identifier matches the legal entity exactly, or when a fetched official BRREG
+subunit record proves that exact workplace's parent. Preserve both identifiers,
+label the registered-subunit relationship and cite both sources. Legal-name
+matching alone only selects candidate details to fetch; it never supports a job.
+
 1. The caller-supplied Norwegian nine-digit organisation number is the only stable entity key; checksum and exact official response must pass before publishing legal facts.
 2. Official bulk-cache records require actual BRREG content, exact number, source URL and an explicit retrieval timestamp. The 411,160 eligible company numbers list alone cannot support legal claims.
-3. External site discovery from a registry URL or a Wikidata P2333/P856 mapping is candidate generation. External facts require independently visible unique exact organisation number on a company-owned page, never just matching names. More than one distinct valid Norwegian organisation number on the proof page → ambiguous.
+3. External site discovery from a registry URL, Wikidata P2333/P856 mapping or the optional single legal-name domain hypothesis is candidate generation. Hypotheses are never registry-declared sites or source facts. External facts require independently visible unique exact organisation number on a company-owned page, never just matching names. More than one distinct valid Norwegian organisation number on the proof page → ambiguous.
 4. Re-fetch the permitted underlying source. Record snapshot hash, requested/final URL, retrieval timestamp, selector, exact entity match and reporting period where relevant. No search snippet, model answer, or candidate link is standalone evidence.
 5. Financial amounts must come from an official exact-company dated filing, be finite numeric values and retain the reported currency/unit. Missing amounts remain missing. PDF link availability is not an amount.
 6. Use source-specific, typed extractors. Website statements are self-described, not independent reviews. Social links are website-declared only. Jobs/publications require dated, same-origin, company-attributed source records. No scraping prohibited platforms.

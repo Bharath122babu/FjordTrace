@@ -27,6 +27,11 @@ def run_audit(input_file: Path, output_file: Path, db_file: Path | None = None) 
         errors.append("Requested evidence database does not exist")
     if db_file and db_file.is_file():
         db = sqlite3.connect(f"file:{db_file.resolve()}?mode=ro", uri=True)
+        from .roles_archive import audit_archive_rows
+        archive_errors, verified = audit_archive_rows(records, db_file)
+        errors.extend(archive_errors)
+        if verified:
+            findings['roles_archive_rows_verified'] = verified
     for i, record in enumerate(records):
         org = str(record.get("organization_number", ""))
         if i >= len(originals) or org != originals[i]:
@@ -41,8 +46,12 @@ def run_audit(input_file: Path, output_file: Path, db_file: Path | None = None) 
             errors.append(f"Row {i}: duplicate snapshot identifier")
         if record.get("legal_identity") and not any(c.get("field")=="legal_identity" for c in record.get("claims", [])):
             errors.append(f"Row {i}: legal identity without source claim")
-        if record.get("jobs") and record.get("website_identity") != "exact_org_number_visible":
-            errors.append(f"Row {i}: job published without exact website identity")
+        for job in record.get("jobs", []):
+            backing = [c for c in record.get("claims", []) if c.get("field") == "jobs" and c.get("value") == job]
+            if not backing or not any(
+                snap.get(c.get("snapshot_id"), {}).get("source_type") == "official_job_feed"
+                or record.get("website_identity") == "exact_org_number_visible" for c in backing):
+                errors.append(f"Row {i}: job published without exact employer evidence")
         if record.get("public_activity") and record.get("website_identity") != "exact_org_number_visible":
             errors.append(f"Row {i}: activity published without exact website identity")
         for ev in record.get("source_snapshots", []):
@@ -71,6 +80,19 @@ def run_audit(input_file: Path, output_file: Path, db_file: Path | None = None) 
                         resolved = resolve_json_path(source_body, locator["path"])
                         if resolved != locator.get("source_value"):
                             errors.append(f"Row {i}: source locator does not resolve to recorded value")
+                        if ev.get("source_type") == "official_job_feed":
+                            from .nav_jobs import extract_job, instant
+                            links = c.get("identity_evidence_ids", [])
+                            linked = db.execute("SELECT content FROM snapshots WHERE organization_number=? AND id=?", (org, links[0])).fetchone() if len(links) == 1 else None
+                            subunit = json.loads(linked[0]) if linked else None
+                            if links:
+                                from .core import REG
+                                meta = snap.get(links[0], {})
+                                if (len(links) != 1 or meta.get("source_type") != "official_register"
+                                    or meta.get("url") != REG + "/underenheter/" + c["value"].get("employer_orgnr", "")):
+                                    errors.append(f"Row {i}: NAV employer relationship has the wrong official source")
+                            if c.get("field") != "jobs" or extract_job(source_body, org, instant(ev["retrieved_at"]), subunit=subunit) != c.get("value"):
+                                errors.append(f"Row {i}: job identity, status, date or title differs from NAV source")
                         if c.get("field") == "annual_accounts" and str(c.get("key", "")).startswith("financial:"):
                             if resolved != c.get("value", {}).get("amount"):
                                 errors.append(f"Row {i}: financial amount differs from immutable source cell")

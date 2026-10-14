@@ -39,6 +39,19 @@ def bind(record: dict, raw: list[tuple[str, bytes]]) -> None:
         if selector.startswith("$"):
             source_value = resolve_json_path(json.loads(raw_body), selector)
             claim["source_locator"] = {"kind": "json_path", "path": selector, "source_value": source_value}
+            if snapshots[claim["snapshot_id"]]["source_type"] == "official_job_feed":
+                from .nav_jobs import extract_job, instant
+                links = claim.get("identity_evidence_ids", [])
+                subunit = json.loads(bodies[links[0]]) if len(links) == 1 else None
+                if links:
+                    from .core import REG
+                    link_meta = snapshots[links[0]]
+                    if (len(links) != 1 or link_meta["source_type"] != "official_register"
+                        or link_meta["url"] != REG + "/underenheter/" + claim["value"]["employer_orgnr"]):
+                        raise ValueError("NAV employer relationship has the wrong official source")
+                if extract_job(json.loads(raw_body), record["organization_number"],
+                               instant(snapshots[claim["snapshot_id"]]["retrieved_at"]), subunit=subunit) != claim["value"]:
+                    raise ValueError("NAV job differs from exact active source")
         elif selector == "html:visible_exact_orgnr":
             parser = SiteParser()
             parser.feed(raw_body.decode("utf-8", "replace"))

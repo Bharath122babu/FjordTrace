@@ -1,0 +1,19 @@
+{
+  "valid": true,
+  "input_count": 1,
+  "output_count": 1,
+  "findings": {
+    "published_claims": 45,
+    "resolved_json_locators": 45,
+    "financial_claims": 30,
+    "profiles_with_verified_legal_identity": 1,
+    "profiles_with_jobs": 1,
+    "profiles_with_activity": 0,
+    "profiles_with_verified_site": 0,
+    "profiles_with_financials": 1,
+    "errors_reported": 0
+  },
+  "audit_errors": [],
+  "audit_error_count": 0,
+  "important_note": "This is a structural/evidence integrity audit, NOT an accuracy, recall, permission or official Builderr score."
+}

@@ -1,0 +1,8 @@
+{
+  "unit_tests": 61,
+  "synthetic_profiles": 100,
+  "synthetic_claims": 1600,
+  "audit_errors": 0,
+  "passed": true,
+  "scope": "Post-live-run deterministic brief and offline tests; not an official score."
+}

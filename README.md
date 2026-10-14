@@ -7,6 +7,17 @@ companies. Start with [RELEASE_VALIDATION.md](RELEASE_VALIDATION.md) for measure
 results, reproduction commands and remaining competition gates. This release
 does not claim official qualification or independently measured precision/recall.
 
+Development since that release is documented in [COVERAGE_WORK.md](COVERAGE_WORK.md),
+including measured gains and losses on the same live company samples. Optional
+`--bulk-roles` downloads and streams the official roles archive; its immutable
+gzip file must stay beside the database for the source audit. `--nav-jobs` performs
+bounded official vacancy discovery and requires exact employer or registered
+subunit-parent evidence. `--domain-candidates --crawl-web` tests one legal-name
+domain hypothesis when no declared website exists; the fetched site must separately
+prove the exact company number. These are experimental source paths, not evidence
+of a qualifying score. Keep raw role/job sources local until retention and source
+permissions are reviewed.
+
 The CLI supervises a separate worker process, atomically publishes results,
 recovers durable checkpoints at the deadline, and suppresses undurable claims
 after database/finalization failures. Financials use the live `/regnskap/{orgnr}`

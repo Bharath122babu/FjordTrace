@@ -26,6 +26,39 @@ def vacancy(org=ORG):
 
 
 class CoverageGrowth(unittest.TestCase):
+    def test_one_missing_role_does_not_strand_other_family_request_slots(self):
+        orgs=read_batch(ROOT/'evaluation/live-1500.jsonl')
+        f=Fetcher(Budget(2000,100))
+        for org in orgs:
+            f.prefetched[org]=Response('https://data.brreg.no',200,b'{"navn":"Example AS"}',NOW.isoformat())
+        f.prefetched_roles={org:None for org in orgs[1:]}
+        caps=source_caps(f,orgs,1969,financials=True,roles=True,subunits=True,
+                         crawl_web=True,domain_candidates=True,site_pages=4,filing_years=False,groups=False)
+        self.assertEqual(caps['roles'],1)
+        self.assertEqual(sum(caps.values()),1969)
+        self.assertEqual(caps['subunits'],295)
+
+    def test_declared_site_runs_before_hypothesis_without_changing_output_order(self):
+        from fjordtrace.core import NetworkError
+        orgs=read_batch(ROOT/'examples/synthetic-100.jsonl')[:2]
+        class Ordered(Fetcher):
+            def __init__(self):super().__init__(Budget(100,30));self.visited=[]
+            def get(self,url,org,kind,**kwargs):
+                if kind=='entity':self.visited.append(org);return self.prefetched[org]
+                raise NetworkError('blocked','No website source in this scheduling test')
+        f=Ordered()
+        for i,org in enumerate(orgs):
+            obj={'organisasjonsnummer':org,'navn':'Example '+str(i)+' AS'}
+            if i==1:obj['hjemmeside']='https://declared.example/'
+            f.prefetched[org]=Response('https://data.brreg.no/enhetsregisteret/api/enheter/'+org,200,json.dumps(obj).encode(),NOW.isoformat())
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp);run_batch(orgs,f,p/'db',p/'output',workers=1,crawl_web=True,
+                domain_candidates=True,fetch_roles=False,batch_registry=False)
+            rows=[json.loads(l) for l in (p/'output').read_text().splitlines()]
+            self.assertEqual(f.visited,list(reversed(orgs)))
+            self.assertEqual([r['organization_number'] for r in rows],orgs)
+            self.assertFalse(any(c['key']=='verified_site_identity' for r in rows for c in r['claims']))
+
     def test_shared_candidate_page_has_company_scoped_immutable_snapshots(self):
         numbers = read_batch(ROOT/'examples/synthetic-100.jsonl')[:2]
         class SharedSite(Fetcher):

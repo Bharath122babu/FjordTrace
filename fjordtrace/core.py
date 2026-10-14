@@ -33,7 +33,7 @@ REG = "https://data.brreg.no/enhetsregisteret/api"
 FIN = "https://data.brreg.no/regnskapsregisteret/regnskap"
 STATES = ("available", "not_available", "blocked", "not_applicable", "ambiguous", "failed")
 FAMILIES = ("legal_identity", "annual_accounts", "leadership", "workplaces", "website", "jobs", "public_activity")
-UA = "FjordTrace/0.4 (Norwegian company research; local validation)"
+UA = "FjordTrace/0.5 (Norwegian company research; local validation)"
 
 
 def utcnow() -> str:
@@ -1048,7 +1048,8 @@ def run_batch(inputs: list[str], fetcher: Fetcher, dbfile: Path, output: Path, w
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers))
     try:
         # Limit submitted jobs to input count; futures are keyed by number to avoid redundant network traffic.
-        for number in dict.fromkeys(inputs):
+        from .coverage import research_priority
+        for number in sorted(dict.fromkeys(inputs),key=lambda org:research_priority(fetcher,org,crawl_web)):
             unique[number] = pool.submit(measured, number)
         by_future = {future: org for org, future in unique.items()}
         try:

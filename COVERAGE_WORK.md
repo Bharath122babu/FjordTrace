@@ -168,6 +168,54 @@ with zero errors. No jobs or publications were found. This run includes the new
 brief projection and both crawler repairs. The earlier experiments remain distinct
 from this corrected run.
 
+## Integrated 1,500-company workload and comparison interface
+
+Engine checkpoint `f4f0abfa46ec0ab90b7733ece237d4e11064db76` completed the shuffled
+1,500-company local batch (including 300 newly sampled companies) in 866.219
+seconds with 1,764 request reservations under the configured 2,000/2,400-second
+limits. It returned every company with no fallback rows. The public starter
+validator and 47,427-claim integrity audit passed with zero audit errors; 1,499
+archive rows were verified against the original gzip file.
+
+Observed profiles: 1,179 with financial figures, 1,499 with registered role data,
+eight with verified websites, two with jobs and one with two company-site
+publications. Registered role data includes professional roles such as auditor
+and bookkeeper; its count is not a claim that every company has a verified CEO.
+
+The predeclared 1,100-company subset was extracted from this full workload only
+for like-company comparison with v0.4. Financial profiles increased 396 → 864,
+registered-role profiles 531 → 1,100 and jobs 0 → 1. Verified websites fell 9 → 6
+and publications 13 → 2. This is not a uniform improvement or a certified recall
+gain. The full 1,500-company run and the derived subset have separate artifacts.
+
+One archive cache miss exposed a quota defect: reserving a weighted share for one
+remaining role lookup left 236 usable requests unallocated. The allocator now
+redistributes capped-family leftovers across remaining enabled demand, preserving
+the overall limit and financial/site ceilings. Declared and independently
+discovered URL candidates are now scheduled before speculative domain hypotheses;
+the original input/output order remains fixed. Their live benefit is still pending.
+
+The local viewer now supports two-company comparisons, selection across searches,
+removing one selection and clearing both. Every supported amount retains its
+currency, unit and period, with source links; unsupported amounts remain unknown.
+Public job links and official employer-parent identity sources remain distinct.
+The display calls all role records "registered roles" rather than treating
+professional providers as company leadership.
+
+Browser QA used 100 earlier smoke profiles plus the NAV-positive profile from
+the isolated 1,100 test. Its 101-result preview is not the integrated batch.
+Desktop and a 390×844 mobile override were checked; an initial mobile clipping
+issue was corrected. The final mobile document width equalled its viewport
+width (375 px), and comparison width equalled content width (321 px). Search,
+selection limits, replacement, clearing and employer-source links worked; no
+browser console errors were observed. See `evaluation/reports/v05-ui/` for
+receipts and actual screenshots. This does not establish full accessibility
+compliance or an official UX score.
+
+The v0.5 candidate includes these post-workload repairs and display changes;
+all 78 tests and the synthetic 100-company verification passed. The preceding
+integrated run cannot be used as live validation of these later changes.
+
 ## Unresolved qualification gates
 
 Source checkpoint `31523799098f232ae9052d19390367d440b1c536` was cloned into a new

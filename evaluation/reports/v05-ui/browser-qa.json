@@ -1,0 +1,31 @@
+{
+  "preview_profiles": 101,
+  "dataset_scope": "100 earlier live smoke profiles plus the NAV-positive profile from the isolated 1100 run; mixed source times remain visible.",
+  "browser": "Codex in-app browser",
+  "passed_checks": [
+    "Select two profiles",
+    "Third selection disabled",
+    "Search preserves selections",
+    "Clear selections restores controls",
+    "Remove one profile preserves the other",
+    "Unknown amounts stay unknown",
+    "Public job and official parent-source links retained",
+    "No console errors observed",
+    "Mobile page and comparison have no horizontal overflow"
+  ],
+  "mobile_override": {
+    "width": 390,
+    "height": 844
+  },
+  "observed_widths": {
+    "viewport": 375,
+    "document": 375,
+    "comparison": 321,
+    "comparison_content": 321
+  },
+  "screenshots_sha256": {
+    "comparison-final-desktop.jpg": "cc3979c017ab74b40b976aabc913cac08fe8f26eb2a35c4c2e4a7e299aeefd53",
+    "comparison-final-mobile.jpg": "ee95c0cd567cf6a692b0ed2c9a3de14a038a541fba3e821308a7051a8d91216a"
+  },
+  "limitation": "Browser QA, not a full accessibility audit, independent factual review or an official UX score."
+}

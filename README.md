@@ -1,11 +1,12 @@
-# FjordTrace 0.4 — evidence-graph company intelligence
+# FjordTrace 0.5 — evidence-graph company intelligence
 
 ## Current engineering validation
 
-The v0.3 baseline has been reproduced and tested against real Norwegian
-companies. Start with [RELEASE_VALIDATION.md](RELEASE_VALIDATION.md) for measured
-results, reproduction commands and remaining competition gates. This release
-does not claim official qualification or independently measured precision/recall.
+The v0.5 candidate builds on the live-tested v0.4 engineering release. Start with
+[COVERAGE_WORK.md](COVERAGE_WORK.md) for current measured results and unresolved
+competition gates. [RELEASE_VALIDATION.md](RELEASE_VALIDATION.md) records the
+earlier v0.4 release. Official qualification and independently measured precision
+or recall remain unproven.
 
 Development since that release is documented in [COVERAGE_WORK.md](COVERAGE_WORK.md),
 including measured gains and losses on the same live company samples. Optional
@@ -17,6 +18,11 @@ domain hypothesis when no declared website exists; the fetched site must separat
 prove the exact company number. These are experimental source paths, not evidence
 of a qualifying score. Keep raw role/job sources local until retention and source
 permissions are reviewed.
+
+The standalone `--html` viewer can compare two companies while preserving source
+links, reporting periods, currencies and units. Missing claims remain unknown;
+amounts are never converted, ranked or filled with zero. NAV job comparisons also
+keep the public posting and official employer-parent evidence links.
 
 The CLI supervises a separate worker process, atomically publishes results,
 recovers durable checkpoints at the deadline, and suppresses undurable claims

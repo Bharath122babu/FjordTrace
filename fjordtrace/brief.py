@@ -53,7 +53,7 @@ def build_brief(record: dict) -> list[dict]:
         value=fact.get('value')
         if isinstance(value,dict) and value.get('name') and value.get('role'):
             leaders.append((f"{value['name']} is recorded as {value['role']}.",fact))
-    section('people','Recorded leadership',leaders)
+    section('people','Registered roles',leaders)
 
     signals=[]
     website=keyed('website','verified_site_identity')

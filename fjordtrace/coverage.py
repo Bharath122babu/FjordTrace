@@ -51,7 +51,7 @@ def source_caps(fetcher: Fetcher, orgs: list[str], extra: int, *, financials: bo
             if (entity.get("hjemmeside") or org in fetcher.prefetched_site_candidates
                 or domain_candidates and legal_name_domain_candidate(entity.get('navn'))):
                 sites += 1
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, AttributeError):
             sites += 1
     caps = {}
     if financials:
@@ -63,13 +63,38 @@ def source_caps(fetcher: Fetcher, orgs: list[str], extra: int, *, financials: bo
     weights = {k: w for k, enabled, w in [
         ("roles", roles and missing_roles > 0, 4), ("subunits", subunits, 1),
         ("filing_years", filing_years, 1), ("group", groups, 1)] if enabled}
-    total = sum(weights.values())
-    if total:
-        for kind, weight in weights.items():
-            caps[kind] = min(missing_roles if kind == "roles" else len(targets), remaining * weight // total)
+    demand={kind:missing_roles if kind=='roles' else len(targets) for kind in weights}
+    allocated={kind:0 for kind in weights}
+    while remaining:
+        active={kind:weight for kind,weight in weights.items() if allocated[kind]<demand[kind]}
+        if not active:break
+        total=sum(active.values());spent=0
+        for kind,weight in active.items():
+            take=min(demand[kind]-allocated[kind],remaining*weight//total)
+            allocated[kind]+=take;spent+=take
+        if not spent:
+            # Resolve indivisible final slots deterministically, without overspend.
+            for kind in active:
+                if spent==remaining:break
+                allocated[kind]+=1;spent+=1
+        remaining-=spent
+    caps.update(allocated)
     if roles and not missing_roles:
         caps["roles"] = 0
     return caps
+
+
+def research_priority(fetcher, org, crawl_web):
+    """Try declared/discovered URLs before speculative hypotheses; output order stays fixed."""
+    if not crawl_web:return 0
+    if org in fetcher.prefetched_site_candidates:return 0
+    response=fetcher.prefetched.get(org)
+    if response:
+        try:
+            value=json.loads(response.body).get('hjemmeside')
+            if isinstance(value,str) and value.strip():return 0
+        except (ValueError,TypeError,AttributeError):pass
+    return 1
 
 def wikidata_website_candidates(fetcher: Fetcher, orgs: list[str], chunk_size: int = 80) -> dict[str, dict]:
     """Exact P2333 org identifier -> P856 website; candidates require separate proof.

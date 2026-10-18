@@ -1,0 +1,20 @@
+{
+  "valid": true,
+  "input_count": 1500,
+  "output_count": 1500,
+  "findings": {
+    "roles_archive_rows_verified": 1499,
+    "published_claims": 47730,
+    "resolved_json_locators": 47689,
+    "financial_claims": 29118,
+    "profiles_with_verified_legal_identity": 1500,
+    "profiles_with_jobs": 2,
+    "profiles_with_activity": 3,
+    "profiles_with_verified_site": 15,
+    "profiles_with_financials": 1174,
+    "errors_reported": 3042
+  },
+  "audit_errors": [],
+  "audit_error_count": 0,
+  "important_note": "This is a structural/evidence integrity audit, NOT an accuracy, recall, permission or official Builderr score."
+}

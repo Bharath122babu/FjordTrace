@@ -1,0 +1,23 @@
+{
+  "date": "2026-10-18",
+  "timezone": "Asia/Calcutta",
+  "base_commit": "5dca9ce3e46f0c4f3c2d18c885c1168933c9ce7a",
+  "verification": {
+    "unit_tests": 81,
+    "synthetic_profiles": 100,
+    "synthetic_claims": 1600,
+    "audit_errors": 0
+  },
+  "retained_live_runs_reaudited": [
+    100,
+    1500
+  ],
+  "new_live_crawl": false,
+  "official_score": null,
+  "independent_review": "unreviewed",
+  "source_sha256": {
+    "fjordtrace/core.py": "7f82db1d2c939c054dce6e9ed3c94f48c138747ed0049067b08f5c135ded657d",
+    "fjordtrace/audit.py": "c17fa9ebb90519e7b47840ffaf4cef6ec40197c5e1e5c95d9b627a854aad58f5",
+    "tests/test_identity_audit.py": "45b019c05e26fba906be97a0f81844938e750d96d0639ca4adf74a6d82a8bff5"
+  }
+}

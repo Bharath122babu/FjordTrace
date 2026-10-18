@@ -539,6 +539,8 @@ class Agent:
                  "employees": entity.get("antallAnsatte"), "registered_date": entity.get("registreringsdatoEnhetsregisteret")}
         result["legal_identity"] = legal
         selectors = {"name": "$.navn", "legal_form": "$.organisasjonsform.kode", "registered_address": "$.forretningsadresse", "industry": "$.naeringskode1.beskrivelse", "activity": "$.aktivitet", "employees": "$.antallAnsatte", "registered_date": "$.registreringsdatoEnhetsregisteret"}
+        if not entity.get("aktivitet"):
+            selectors["activity"] = "$.vedtektsfestetFormaal"
         for key, val in legal.items():
             claim("legal_identity", key, val, ev, selectors[key])
         result["availability"]["legal_identity"] = "available"

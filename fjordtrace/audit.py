@@ -80,6 +80,23 @@ def run_audit(input_file: Path, output_file: Path, db_file: Path | None = None) 
                         resolved = resolve_json_path(source_body, locator["path"])
                         if resolved != locator.get("source_value"):
                             errors.append(f"Row {i}: source locator does not resolve to recorded value")
+                        if c.get("field") == "legal_identity":
+                            from .core import fmt_address
+                            entity_source = source_body if isinstance(source_body, dict) else {}
+                            paths = {"name": "$.navn", "legal_form": "$.organisasjonsform.kode",
+                                     "registered_address": "$.forretningsadresse", "industry": "$.naeringskode1.beskrivelse",
+                                     "employees": "$.antallAnsatte", "registered_date": "$.registreringsdatoEnhetsregisteret",
+                                     "activity": "$.aktivitet" if entity_source.get("aktivitet") else "$.vedtektsfestetFormaal"}
+                            key = c.get("key")
+                            expected_path = paths.get(key)
+                            if (ev.get("source_type") != "official_register"
+                                or str(entity_source.get("organisasjonsnummer", "")) != org
+                                or expected_path != locator["path"]):
+                                errors.append(f"Row {i}: legal identity source, company or field differs from claim")
+                            else:
+                                expected_value = fmt_address(resolved) if key == "registered_address" else resolved
+                                if c.get("value") != expected_value or record.get("legal_identity", {}).get(key) != expected_value:
+                                    errors.append(f"Row {i}: legal identity value differs from immutable registry source")
                         if ev.get("source_type") == "official_job_feed":
                             from .nav_jobs import extract_job, instant
                             links = c.get("identity_evidence_ids", [])

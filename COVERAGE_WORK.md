@@ -278,3 +278,28 @@ checkpoint with package version 0.4.0, not a promoted competition release.
 - Accessible remote repository and owner-authorized official evaluation/submission.
 
 The local validator establishes envelope completion, not a 65-point score.
+
+## 18 October: legal identity provenance correction
+
+Fixed the activity claim selector when the registry supplies only
+`vedtektsfestetFormaal`: the claim now cites that field instead of the absent or
+empty `aktivitet` field. A focused source-response regression exercises the full
+batch/persistence/audit path and confirms the purpose remains published with
+resolvable provenance. Previously this case could fail finalization and lose the
+company's otherwise supported facts.
+
+The source audit now checks legal identity claim values and displayed legal
+identity values against the immutable registry source, requires the correct
+company number and source type, and rejects selectors for a different field.
+Adversarial checks alter the claim name, displayed name, or field key while
+leaving the retained evidence intact. All are rejected. Full offline verification
+passes 81 tests and 100 synthetic profiles / 1,600 claims with zero audit errors.
+This strengthens a specific automated check; it does not provide independent
+human review or measure precision, recall or an official score. The user reports
+having no reviewer, so the 23-case review packet remains unreviewed.
+
+The strengthened audit was also applied to the unchanged retained live outputs:
+100 profiles / 3,810 claims and 1,500 profiles / 47,730 claims both pass with zero
+audit errors. The larger audit also revalidated 1,499 original roles-archive rows.
+Receipts: `evaluation/reports/v05-identity-provenance/`. No new crawl or increase
+in measured live coverage is claimed for this correction.

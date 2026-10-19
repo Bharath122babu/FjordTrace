@@ -1,158 +1,182 @@
-# FjordTrace 0.5 — evidence-graph company intelligence
+# FjordTrace
 
-## Current engineering validation
+**Norwegian company research with traceable evidence.**
 
-The v0.5 candidate builds on the live-tested v0.4 engineering release. Start with
-[COVERAGE_WORK.md](COVERAGE_WORK.md) for current measured results and unresolved
-competition gates. [RELEASE_VALIDATION.md](RELEASE_VALIDATION.md) records the
-earlier v0.4 release. Official qualification and independently measured precision
-or recall remain unproven.
+Give FjordTrace a Norwegian organisation number or a batch of numbers. It gathers
+company facts from public sources, checks company identity, and produces profiles
+with source links, retrieval dates and retained evidence.
 
-Development since that release is documented in [COVERAGE_WORK.md](COVERAGE_WORK.md),
-including measured gains and losses on the same live company samples. Optional
-`--bulk-roles` downloads and streams the official roles archive; its immutable
-gzip file must stay beside the database for the source audit. `--nav-jobs` performs
-bounded official vacancy discovery and requires exact employer or registered
-subunit-parent evidence. `--domain-candidates --crawl-web` tests one legal-name
-domain hypothesis when no declared website exists; the fetched site must separately
-prove the exact company number. These are experimental source paths, not evidence
-of a qualifying score. Keep raw role/job sources local until retention and source
-permissions are reviewed.
+Built with **Python 3.12+**, the standard library and SQLite. No LLM is required.
 
-The standalone `--html` viewer can compare two companies while preserving source
-links, reporting periods, currencies and units. Missing claims remain unknown;
-amounts are never converted, ranked or filled with zero. NAV job comparisons also
-keep the public posting and official employer-parent evidence links.
+## What it does
 
-The CLI supervises a separate worker process, atomically publishes results,
-recovers durable checkpoints at the deadline, and suppresses undurable claims
-after database/finalization failures. Financials use the live `/regnskap/{orgnr}`
-endpoint and distinguish legal-company accounts from consolidated group accounts.
-Exact JSON locators, raw batch-response provenance, evidence tampering checks,
-and explicit historical claims strengthen the evidence trail.
+- Collects legal identity, registered roles, workplaces and available financial figures from BRREG.
+- Discovers website candidates and publishes website facts only after exact organisation-number verification.
+- Optionally finds active NAV vacancies with exact employer or official subunit-parent evidence.
+- Preserves immutable source snapshots and claim history so updates can be inspected.
+- Generates a searchable HTML viewer with pagination and two-company comparison.
+- Returns one result per input row, including missing, blocked, ambiguous and failed results.
 
-Optional `--groups` records official parent/subsidiary edges. `--bulk` is an alias
-for `--registry-snapshot`; frozen CSV(.gz) requires acquisition metadata.
-`--organisations`, `--expected-count` and `--run-id` support evaluator integration.
-The downloaded starter validator is used without modification by
-`scripts/check_starter_contract.py`.
+## Quick start
 
-The text below describes the original v0.3 design. Current release validation
-and limitations take precedence over historical test counts and networking gaps.
+From the repository folder, install into a Python 3.12+ virtual environment:
 
-**Competition-oriented prototype | independently audited offline | NOT an officially qualified or winning entry**
-
-Build target: Norwegian organisation number → legally anchored company research → verifiable claims → evidence snapshots → durable change history → complete batch results. Python 3.12+, standard library only, no required LLM, $0 declared paid API fees. The 100-company fixtures are synthetic; they **are not Builderr's mandatory live smoke test**. Direct networking was unavailable in the build container.
-
-## Run an evaluator-supplied batch in ONE command
-
-```bash
-python -m fjordtrace --input official-batch.jsonl --output out/profiles.jsonl --db out/evidence.sqlite3 --report out/report.json --html out/profiles.html --max-requests 2000 --time-budget 2400 --workers 12 --financials --filing-years --subunits --crawl-web --site-pages 4 --wikidata
+```text
+python -m venv .venv
 ```
 
-The file (`JSONL`, JSON array/object, CSV, one number per text line) is supplied by Builderr. **Never replace it with a precomputed company list**. There is one terminal JSONL envelope per input row in input order, even if an entity is missing, blocked or failed. British `organisation_number`, Norwegian `organisasjonsnummer`, and American `organization_number` keys are supported. This run creates a persistent evidence DB and an interactive, responsive profile HTML viewer. Any flags may be removed if source access rights or a tight budget require it.
+Activate it using `.venv\Scripts\Activate.ps1` on PowerShell, or
+`source .venv/bin/activate` on macOS/Linux. Then install and verify:
 
-Before using company website crawling in production, set an honest descriptive `FJORDTRACE_USER_AGENT` containing an operator contact (and verify permitted robots, terms and licences for the intended access pattern). Never embed personal API credentials in code.
-
-### Test everything offline
-
-```bash
-python -m unittest discover -s tests -v
-python -m fjordtrace --input examples/synthetic-100.jsonl --output out/synthetic.jsonl --db out/synthetic.sqlite3 --report out/synthetic-report.json --html out/synthetic.html --fixture-dir fixtures --financials --crawl-web
-python -m fjordtrace.audit --input examples/synthetic-100.jsonl --output out/synthetic.jsonl --db out/synthetic.sqlite3 --report out/synthetic-audit.json
+```text
+python -m pip install .
+python scripts/verify_release.py
 ```
 
-The archive already includes an offline report and HTML output in `out/v03/`. This is NOT a real-world recall benchmark. Individual tests include a mocked-network 1,100-company stress test and budget enforcement.
+The verification command runs the regression suite and a complete offline
+100-company synthetic batch, then checks its retained evidence. It does not
+contact company sources or estimate a competition score.
 
-### Quality gate with reviewed reference data
+### Try the offline demo
 
-```bash
-python -m fjordtrace.benchmark --gold evaluation/hand-reviewed.jsonl --results out/profiles.jsonl --report out/gold-scores.json
+```text
+python -m fjordtrace --input examples/synthetic-100.jsonl --output out/demo/profiles.jsonl --db out/demo/evidence.sqlite3 --report out/demo/run.json --html out/demo/profiles.html --fixture-dir fixtures --financials --crawl-web
 ```
 
-Gold requires independent review; `evaluation/gold-template.jsonl` describes the schema. Only validated changes with zero new material wrong-company claims and verified recall improvement should be promoted. This is explicitly **not** an estimate of the hidden Builderr score.
+Open `out/demo/profiles.html` in your browser. These companies and facts are
+synthetic fixtures, not a live research benchmark.
 
-## Architecture
+### Research a live batch
+
+Create `companies.txt` with one organisation number per line, or supply a JSONL,
+JSON or CSV input file. JSON keys include `organization_number`,
+`organisation_number` and `organisasjonsnummer`.
+
+```text
+python -m fjordtrace --input companies.txt --output out/live/profiles.jsonl --db out/live/evidence.sqlite3 --report out/live/run.json --html out/live/profiles.html --max-requests 2000 --time-budget 2400 --workers 12 --financials --subunits --crawl-web --domain-candidates --wikidata --nav-jobs --nav-days 7 --bulk-roles
+```
+
+This configuration uses a 40-minute budget and up to 2,000 request reservations.
+Optional sources share that budget; unavailable facts remain unavailable. For
+competition runs, use the organizer-supplied input and resource settings.
+
+| Output | Contents |
+|---|---|
+| `profiles.jsonl` | Company results, claims, availability and evidence references |
+| `evidence.sqlite3` | Retained source bytes, claims and change history |
+| `run.json` | Completion, request usage, timing and errors |
+| `profiles.html` | Searchable company profiles, citations and comparison |
+| `source-archives/` | Original roles archive, when bulk acquisition is used |
+
+Keep `source-archives/` beside the database: auditing bulk-role evidence requires
+its original compressed archive. Reuse the database to retain history across runs.
+
+### Audit the result
+
+```text
+python -m fjordtrace.audit --input companies.txt --output out/live/profiles.jsonl --db out/live/evidence.sqlite3 --report out/live/audit.json
+```
+
+The audit checks envelopes, evidence hashes, exact JSON locators and selected
+claim semantics, including canonical legal identity and financial source cells.
+It is an automated integrity check, not independent factual certification.
+
+## Evidence and company identity
 
 ```mermaid
-flowchart TD
-   B[Builderr supplied batch] --> V[Organisation No. checksum + input order]
-   V --> C[Official dated snapshot cache]
-   C --> R[Bulk BRREG entity resolver]
-   R --> I[Exact-org identity gate]
-   I --> P[Budget / fairness planner]
-   P --> L[Official roles + subunits]
-   P --> F[Financial facts and PDF year metadata]
-   P --> W[Official site / candidate resolution]
-   W --> O[Robots and DNS-pinned TLS]
-   O --> G[Homepage → contact exact-org proof]
-   G --> S[First-party career/news/RSS targeted crawling]
-   S --> E[JSON-LD / metadata, strict claim gate]
-   L --> A[Claim/source integrity auditor]
-   F --> A
-   E --> A
-   A --> D[(SQLite immutable snapshots + versioned claims)]
-   D --> T[Typed refresh diffs]
-   T --> X[One terminal envelope per input]
-   X --> U[Responsive HTML evidence viewer]
+flowchart LR
+    A[Input company numbers] --> B[Official registry identity]
+    B --> C[Budgeted source collection]
+    C --> D[Company and evidence checks]
+    D --> E[(SQLite snapshots and history)]
+    E --> F[JSONL profiles]
+    F --> G[HTML search and comparison]
 ```
 
-### Why this engineering is deliberate
+Each published claim carries its source URL, retrieval timestamp, snapshot ID,
+content hash and extraction selector. Reporting periods accompany financial
+figures. Financial extraction separates legal-company accounts from consolidated
+accounts. Missing amounts are never filled with zero.
 
-- **Exact legal anchoring:** a nine-digit, Mod-11 validated organisation number and exact BRREG `organisasjonsnummer` response, never company-name search alone. A Wikidata `P2333`→`P856` URL is a candidate only; it cannot itself support publication.
-- **Budget protection:** official entity retrieval is reserved ahead of optional sources. Search-like calls, roles, site pages, PDF years and finances are subject to explicit global and per-family caps. Requests shared across 1,000–1,100 companies are prioritized deterministically, with no silent dropped envelopes.
-- **Identity graph:** registry-listed website → uniquely visible matching number on first-party homepage/contact legal page → explicit same-origin dated source record → published claim. Multiple valid company numbers trigger abstention, not best-guess association.
-- **Secure crawler:** HTTPS-only, same-origin redirect lock, public-IP DNS pinning and TLS hostname verification, per-host pacing, explicit robots permission checks, body size and document traversal caps, no social-platform scraping. Note: separate site terms still require review.
-- **Layered extraction:** audited BRREG entity/role/subunit payloads; dated financial values with exact entity and reporting period; JSON-LD JobPosting/NewsArticle/Organization; optionally one verified first-party RSS/Atom feed. No arbitrary PDF number guesses, sentiment inference, or LLM-made financials.
-- **Temporal model:** content-addressed snapshots + stable claim keys + activation/history + typed changes. Partial source failure must not cause a false removal. Rerunning unchanged fixtures is idempotent.
-- **Inspectable evidence:** claim → selector → snapshot ID → source URL + timestamp + SHA256 → raw immutable SQLite bytes. Independent `fjordtrace.audit` can detect provenance corruption or a wrong-company external publication.
-- **No complexity theater:** no vector DB, agent framework, model router or extra orchestration network traffic without evidence of net gain on a held-out corpus.
+Company names and guessed domains only produce candidates. Website publication
+requires a uniquely visible matching organisation number. Uncertain matches are
+withheld. Crawling uses HTTPS, robots checks, public-IP DNS pinning, bounded
+responses and restricted redirects. Review source-specific terms before hosting
+or redistributing collected evidence.
 
-## Optional evidence-dated official bulk cache
+## Measured engineering results
 
-A local file of official BRREG bulk records can save company-identity requests. Pass:
-
-```bash
-python -m fjordtrace --input official-batch.jsonl --output out/profiles.jsonl --registry-snapshot cache/official-entities.jsonl.gz
-```
-
-Each JSONL(.gz) cached entity record **must** have `organisasjonsnummer`, real `navn`, `_cache_retrieved_at` (timezone-aware), and `_cache_source_url` set to `https://data.brreg.no/enhetsregisteret/api/enheter/lastned`. Data without explicit attribution and retrieval date is deliberately rejected. The Builderr eligible-universe numbers-only list is NOT legal identity data. Store real archives only under documented rights and verified hashes. The source URL is of the official bulk endpoint, not an invented per-company request.
-
-## Files
-
-| File | Function |
+| Check | Observed result |
 |---|---|
-| `fjordtrace/core.py` | Batch processor, official source adapters, evidence persistence, refresh |
-| `fjordtrace/siteintel.py` | Identity-proved first-party crawler, JSON-LD, RSS |
-| `fjordtrace/safe_transport.py` | Public-DNS-pinned TLS and strict redirects |
-| `fjordtrace/registry_cache.py` | Provenance-gated dated bulk registry ingest |
-| `fjordtrace/coverage.py` | Wikidata exact-identifier website candidate discovery |
-| `fjordtrace/contract.py` | Canonical fact/evidence/synthesis projections |
-| `fjordtrace/audit.py` | Offline independent evidence integrity checks |
-| `fjordtrace/benchmark.py` | Gold-set coverage measurement and promotion gate |
-| `fjordtrace/viewer.py` | Source-linked, responsive company viewer |
-| `tests/` | Deterministic positive, adversarial, temporal and 1,100-scale tests |
-| `LIMITATIONS.md` | Known qualification blockers |
-| `SECURITY.md` | Source/transport/evidence threat model |
-| `SUBMISSION.md` | Legitimate Builderr submission checklist |
+| Current offline verification | 81 tests pass; 100 synthetic profiles; 1,600 claims; zero audit errors |
+| Retained live 100-company run | 100/100 results; 459 request reservations; 168.515 seconds |
+| Retained live 1,500-company run | 1,500/1,500 results; 2,000 reservations; 975.109 seconds |
+| Larger run coverage | 1,174 financial profiles; 1,499 registered-role profiles; 15 verified websites; two jobs; six publications |
+| Strengthened audit of retained live outputs | Zero errors on 3,810 and 47,730 claims respectively |
+| Models and paid API fees | No model calls; $0 paid API fees in measured runs, excluding infrastructure and bandwidth |
 
-## Data, models and cost
+Live runs were collected with earlier pinned v0.5 checkpoints. The current
+purpose-field citation correction and stricter identity audit are documented in
+[COVERAGE_WORK.md](COVERAGE_WORK.md); the retained outputs were reaudited, not
+recrawled. See [v0.5 validation](RELEASE_VALIDATION_V05.md) and the
+[verification receipts](evaluation/reports/) for source commits and scope.
 
-| Source | Scope | Legal/policy | Cost |
-|---|---|---|---|
-| BRREG Enhetsregisteret | entity, roles, subunits, bulk files | Norwegian Licence for Open Government Data (NLOD) 2.0 | no paid API |
-| BRREG Regnskapsregisteret | optional numeric endpoint; annual-account PDF-year metadata | BRREG open-data API conditions, validate availability | no paid API required for the endpoints checked |
-| Verified HTTPS first-party site | disclosed jobs, activity, contact and company statements | robots + specific domain terms; no blanket licence | no paid API |
-| Wikidata `P2333`/`P856` | untrusted site candidates only | Wikidata CC0; WDQS usage restrictions | no paid API |
+**Status:** tested engineering prototype. External website/job/publication coverage
+is sparse. Independent factual review and an official competition score remain
+unavailable. The roughly 50 MB full-scale HTML report has pagination, but low-end
+phone loading performance is unmeasured. Scanned-PDF financial extraction is not
+validated. Passing tests does not establish that every fact is correct or that a
+project qualifies for a prize.
 
-**No LLM/model is currently required or charged.** Declared external model/API cost is $0, excluding internet hosting, bandwidth, paid document access or professional licence review. No official-scale runtime or request pattern has been verified live. The selected flags and budget settings are *development hypotheses*, not an evaluator-certified configuration.
+## Source options
 
-## Source and rules references
+Run `python -m fjordtrace --help` for the complete interface.
 
-- [Builderr participant brief](https://builderr.ai/starter-briefs/signalpost.md)
-- [Builderr technical evaluation contract](https://builderr.ai/docs/signalpost-evaluation-harness.md)
-- [Builderr source policy](https://builderr.ai/starter-briefs/signalpost-sources.md)
-- [BRREG Enhetsregisteret API](https://data.brreg.no/enhetsregisteret/api/dokumentasjon/en/index.html)
-- [BRREG Regnskapsregisteret annual PDF API](https://data.brreg.no/regnskapsregisteret/regnskap/swagger-ui/swagger-ui/index.html?urls.primaryName=aarsregnskap)
+| Option | Purpose |
+|---|---|
+| `--financials` | Exact-company financial figures with reporting periods |
+| `--subunits` | Registered workplaces with exact parent identity |
+| `--bulk-roles` | Acquire the official roles archive once for a larger batch |
+| `--crawl-web` | Verify company identity and inspect first-party pages |
+| `--wikidata` | Discover candidate homepages using exact organisation identifiers |
+| `--domain-candidates` | Test one legal-name domain hypothesis; separate proof remains mandatory |
+| `--nav-jobs --nav-days 7` | Bounded recent vacancy discovery; partial scans do not prove absence |
+| `--groups` | Official parent/subsidiary relationships |
+| `--filing-years` | PDF availability metadata, not OCR-derived figures |
+| `--registry-snapshot PATH` | Use a dated, attributed official registry cache |
 
-**Status:** Production architecture candidates implemented and tested offline. Live 100-company required; exact evaluator shape, outbound permissions, real recall, published URL and remote Git commit remain unverified. Do not claim qualification or a guaranteed win.
+Registry cache entries require acquisition metadata and an official source URL;
+a numbers-only company universe cannot substitute for legal identity evidence.
+For live crawling, configure an honest `FJORDTRACE_USER_AGENT` with a real operator
+contact. NAV's experimental public-feed token is acquired at runtime; optional
+credentials belong in environment variables. Keep raw role/job evidence local
+until its retention and publication requirements have been reviewed.
+
+## Project map
+
+| Path | Role |
+|---|---|
+| `fjordtrace/core.py` | Research adapters, batch processing and persistence |
+| `fjordtrace/runtime.py` | Deadline supervision and durable output recovery |
+| `fjordtrace/siteintel.py` | Verified website, jobs and activity extraction |
+| `fjordtrace/nav_jobs.py` | Official vacancy discovery and employer verification |
+| `fjordtrace/roles_archive.py` | Bounded archive acquisition and provenance |
+| `fjordtrace/audit.py` | Evidence and selected claim-semantic checks |
+| `fjordtrace/viewer.py` | Search, pagination and comparison |
+| `tests/` | Regression, adversarial, identity and refresh checks |
+| `SECURITY.md` | Transport, source and evidence security model |
+| `SUBMISSION.md` | Original Builderr submission requirements and pending items |
+
+## Background and licensing
+
+FjordTrace originated as an entry candidate for
+[Builderr's Signalpost company research challenge](https://www.builderr.ai/challenges/signalpost).
+No official submission or qualification is claimed. A different hackathon may
+require new work, sponsor integrations and disclosure of this existing codebase.
+
+Code is licensed under the [MIT License](LICENSE). Collected source data retains
+its own licensing and usage conditions; the code license does not grant rights
+to redistribute all evidence. Official references:
+[BRREG documentation](https://data.brreg.no/enhetsregisteret/api/dokumentasjon/en/index.html),
+[Builderr evaluation contract](https://www.builderr.ai/docs/signalpost-evaluation-harness.md)
+and [source policy](https://www.builderr.ai/starter-briefs/signalpost-sources.md).

@@ -1,0 +1,19 @@
+{
+  "date": "2026-10-19",
+  "timezone": "Asia/Calcutta",
+  "tested_source_commit": "ef0b40d7a91f148186858c01226a030ea7fff904",
+  "checks": {
+    "working_checkout_release_verifier": "passed",
+    "fresh_clone": "release/verify-20261019-ef0b40d",
+    "empty_venv_install": "passed",
+    "fresh_clone_release_verifier": "passed",
+    "unit_tests": 81,
+    "synthetic_profiles": 100,
+    "synthetic_claims": 1600,
+    "audit_errors": 0,
+    "readme_local_links": "passed"
+  },
+  "new_live_crawl": false,
+  "official_score": null,
+  "scope": "Subsequent changes in this commit are documentation and verification receipts only."
+}
